@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#e7dff0" />
+    <meta
+      name="description"
+      content="Discover six outfit ideas and build your own look with Luna Wear."
+    />
+    <title>The lookbook · Luna Wear</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="data.js" defer></script>
+    <script src="script.js" defer></script>
+    <link rel="stylesheet" href="boutique.css" />
+  </head>
+  <body data-page="lookbook">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="announcement">
+      A little everyday magic. A lot of personal style.<span
+        >A fictional boutique, made for learning.</span
+      >
+    </div>
+    <header class="header">
+      <a class="brand" href="index.html" aria-label="Luna Wear home"
+        ><img src="assets/logo.svg" width="36" height="36" alt="" />luna<span
+          >wear</span
+        ><sup>✦</sup></a
+      ><button
+        class="menu-toggle icon-button"
+        aria-expanded="false"
+        aria-controls="main-nav"
+        aria-label="Open navigation"
+      >
+        <span></span><span></span>
+      </button>
+      <nav id="main-nav" aria-label="Main navigation">
+        <a href="index.html">Home</a><a href="shop.html">The collection</a
+        ><a href="lookbook.html" aria-current="page">The lookbook</a
+        ><a href="about.html">Our story</a>
+      </nav>
+      <div class="header-actions">
+        <a
+          class="icon-button"
+          href="shop.html#search"
+          aria-label="Search products"
+          ><svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m16 16 5 5" /></svg></a
+        ><a
+          class="icon-button"
+          href="shop.html?view=favorites"
+          aria-label="View favorites"
+          ><svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M20.8 4.6a5.5 5.5 0 0 0-8.8 1 5.5 5.5 0 0 0-8.8-1C-1 9 6 15.7 12 20c6-4.3 13-11 8.8-15.4Z"
+            /></svg
+          ><span id="favorite-count" class="mini-count" hidden>0</span></a
+        ><button
+          class="bag-button"
+          id="cart-toggle"
+          aria-label="Open shopping bag"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5 7h14l1 14H4L5 7Z M8 8V6a4 4 0 0 1 8 0v2" /></svg
+          ><span class="bag-label">Bag</span><span id="cart-count">0</span>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="page-intro lookbook-intro">
+        <p class="eyebrow">THE LUNA LOOKBOOK</p>
+        <h1>
+          Good outfits.<br />
+          <em>Better moods.</em>
+        </h1>
+        <p>
+          Six little stories to wear your way. Start with a look, then make it
+          yours.
+        </p>
+        <a class="button dark" href="#builder">Build your own outfit</a
+        ><span class="intro-star" aria-hidden="true">✧</span>
+      </section>
+      <section class="section-wrap">
+        <div id="all-looks" class="looks-grid full-looks"></div>
+      </section>
+      <section class="builder-section" id="builder">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR STYLE, YOUR RULES</p>
+            <h2>Let’s put it <em>together.</em></h2>
+          </div>
+          <p>
+            Pick a top and bottoms. Add a layer if you like.<br />
+            Choose each size, then make it a look.
+          </p>
+        </div>
+        <div id="outfit-builder" class="outfit-builder"></div>
+        <div class="builder-summary">
+          <div>
+            <span>Your outfit total</span
+            ><strong id="outfit-total">0 MAD</strong>
+          </div>
+          <div class="builder-actions">
+            <button class="text-button" id="reset-outfit">Start fresh</button
+            ><button class="button dark" id="add-outfit" disabled>
+              Add outfit to bag
+            </button>
+          </div>
+        </div>
+        <p id="outfit-status" class="builder-status" role="status">
+          Choose a top and bottoms to get started.
+        </p>
+        <p class="fine-print">
+          A styling preview, not a virtual fitting. All products and purchases
+          are fictional.
+        </p>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="footer-top">
+        <div>
+          <a class="brand" href="index.html" aria-label="Luna Wear home"
+            ><img
+              src="assets/logo.svg"
+              width="36"
+              height="36"
+              alt=""
+            />luna<span>wear</span><sup>✦</sup></a
+          >
+          <p>Good outfits. Better moods.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h3>Explore</h3>
+            <a href="shop.html">The collection</a
+            ><a href="shop.html?view=new">New arrivals</a
+            ><a href="shop.html?view=favorites">Your favorites</a>
+          </div>
+          <div>
+            <h3>Make it yours</h3>
+            <a href="lookbook.html">The lookbook</a
+            ><a href="lookbook.html#builder">Build an outfit</a
+            ><a href="about.html#faq">Questions & answers</a>
+          </div>
+          <div>
+            <h3>A little about us</h3>
+            <a href="about.html">Our story</a
+            ><a href="about.html#contact">Say hello</a
+            ><a href="assets/IMAGE-CREDITS.md">Photo credits</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-wordmark" aria-hidden="true">a little more you.</div>
+      <div class="footer-bottom">
+        <span>© 2026 Luna Wear · Imagined with care.</span
+        ><span
+          >Educational demonstration · Not a real store · No payments or real
+          orders</span
+        >
+      </div>
+    </footer>
+    <dialog
+      id="product-dialog"
+      class="product-dialog"
+      aria-labelledby="detail-title"
+    >
+      <button
+        class="close-button"
+        data-close="product-dialog"
+        aria-label="Close product details"
+      >
+        ×
+      </button>
+      <div id="product-details"></div>
+    </dialog>
+    <dialog id="cart-dialog" class="cart-dialog" aria-labelledby="cart-title">
+      <div class="cart-heading">
+        <div>
+          <p class="eyebrow">YOUR GOOD-MOOD PICKS</p>
+          <h2 id="cart-title">Your shopping bag <em>♡</em></h2>
+        </div>
+        <button
+          class="close-button"
+          data-close="cart-dialog"
+          aria-label="Close shopping bag"
+        >
+          ×
+        </button>
+      </div>
+      <div id="cart-items"></div>
+      <div id="cart-summary"></div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <noscript
+      ><div class="noscript">
+        Please enable JavaScript to explore products and use the demo shopping
+        features.
+      </div></noscript
+    >
+  </body>
+</html>

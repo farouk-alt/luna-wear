@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#e7dff0" />
+    <meta
+      name="description"
+      content="Meet Luna Wear, a fictional boutique with everyday style and a little imagination."
+    />
+    <title>A little more you · Luna Wear</title>
+    <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="data.js" defer></script>
+    <script src="script.js" defer></script>
+    <link rel="stylesheet" href="boutique.css" />
+  </head>
+  <body data-page="home">
+    <a class="skip-link" href="#main">Skip to main content</a>
+    <div class="announcement">
+      A little everyday magic. A lot of personal style.<span
+        >A fictional boutique, made for learning.</span
+      >
+    </div>
+    <header class="header">
+      <a class="brand" href="index.html" aria-label="Luna Wear home"
+        ><img src="assets/logo.svg" width="36" height="36" alt="" />luna<span
+          >wear</span
+        ><sup>✦</sup></a
+      ><button
+        class="menu-toggle icon-button"
+        aria-expanded="false"
+        aria-controls="main-nav"
+        aria-label="Open navigation"
+      >
+        <span></span><span></span>
+      </button>
+      <nav id="main-nav" aria-label="Main navigation">
+        <a href="index.html" aria-current="page">Home</a
+        ><a href="shop.html">The collection</a
+        ><a href="lookbook.html">The lookbook</a
+        ><a href="about.html">Our story</a>
+      </nav>
+      <div class="header-actions">
+        <a
+          class="icon-button"
+          href="shop.html#search"
+          aria-label="Search products"
+          ><svg aria-hidden="true" viewBox="0 0 24 24">
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="m16 16 5 5" /></svg></a
+        ><a
+          class="icon-button"
+          href="shop.html?view=favorites"
+          aria-label="View favorites"
+          ><svg aria-hidden="true" viewBox="0 0 24 24">
+            <path
+              d="M20.8 4.6a5.5 5.5 0 0 0-8.8 1 5.5 5.5 0 0 0-8.8-1C-1 9 6 15.7 12 20c6-4.3 13-11 8.8-15.4Z"
+            /></svg
+          ><span id="favorite-count" class="mini-count" hidden>0</span></a
+        ><button
+          class="bag-button"
+          id="cart-toggle"
+          aria-label="Open shopping bag"
+        >
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M5 7h14l1 14H4L5 7Z M8 8V6a4 4 0 0 1 8 0v2" /></svg
+          ><span class="bag-label">Bag</span><span id="cart-count">0</span>
+        </button>
+      </div>
+    </header>
+    <main id="main">
+      <section class="hero">
+        <div class="hero-copy">
+          <p class="eyebrow"><span>✳</span> THE EVERYDAY EDIT · VOL. 02</p>
+          <h1>
+            A little softer.<br />
+            A little bolder.<br />
+            <em>A little more you.</em>
+          </h1>
+          <p>
+            For slow mornings, spontaneous plans, and everything in between.
+            Find the pieces that feel like you.
+          </p>
+          <div class="button-row">
+            <a class="button dark" href="shop.html">Explore the collection</a
+            ><a class="text-link" href="lookbook.html">Find your inspiration</a>
+          </div>
+          <div class="hero-note">
+            <span>✧</span>
+            <p>
+              Thoughtfully styled.<br />
+              <small>Ready for your everyday.</small>
+            </p>
+          </div>
+        </div>
+        <div class="hero-image">
+          <img
+            src="assets/hero.jpg"
+            alt="Street-style portrait in a blue coat and soft pink bag"
+            fetchpriority="high"
+            width="900"
+            height="1200"
+          />
+          <div class="round-label">
+            your kind of lovely<span>✳</span>THE LUNA EDIT
+          </div>
+          <div class="image-caption">
+            <span>THE ART OF GETTING DRESSED</span>
+            <p>Effortlessly you.</p>
+          </div>
+        </div>
+      </section>
+      <div class="brand-strip">
+        <span>Everyday, elevated</span><b>✧</b
+        ><span>Soft tones. Strong you.</span><b>✧</b
+        ><span>Your style, your rules</span><b>✧</b
+        ><span>A little imagination</span>
+      </div>
+      <section class="section-wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">YOUR WARDROBE, REIMAGINED</p>
+            <h2>Start with <em>what you love.</em></h2>
+          </div>
+          <p>
+            Consider this your happy place.<br />
+            There’s a little something for every kind of day.
+          </p>
+        </div>
+        <div class="category-grid">
+          <a class="category-card" href="shop.html?category=Tops"
+            ><img
+              src="assets/product-16.jpg"
+              alt="Tops collection"
+              loading="lazy"
+              width="600"
+              height="800"
+            />
+            <div>
+              <span>The everyday essentials</span>
+              <h3>Tops</h3>
+            </div></a
+          ><a class="category-card" href="shop.html?category=Bottoms"
+            ><img
+              src="assets/product-19.jpg"
+              alt="Bottoms collection"
+              loading="lazy"
+              width="600"
+              height="800"
+            />
+            <div>
+              <span>Find your favorite fit</span>
+              <h3>Bottoms</h3>
+            </div></a
+          ><a class="category-card" href="shop.html?category=Dresses"
+            ><img
+              src="assets/product-7.jpg"
+              alt="Dresses collection"
+              loading="lazy"
+              width="600"
+              height="800"
+            />
+            <div>
+              <span>A little main-character energy</span>
+              <h3>Dresses</h3>
+            </div></a
+          ><a class="category-card" href="shop.html?category=Layers"
+            ><img
+              src="assets/product-23.jpg"
+              alt="Layers collection"
+              loading="lazy"
+              width="600"
+              height="800"
+            />
+            <div>
+              <span>The finishing touch</span>
+              <h3>Layers</h3>
+            </div></a
+          >
+        </div>
+      </section>
+      <section class="section-wrap arrivals-section" id="new-arrivals">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">JUST LANDED, ALREADY LOVED</p>
+            <h2>Your next <em>favorite.</em></h2>
+          </div>
+          <a class="text-link" href="shop.html?view=new"
+            >Discover all new arrivals</a
+          >
+        </div>
+        <div class="product-grid home-products" id="new-grid"></div>
+      </section>
+      <section class="editorial-banner">
+        <div class="editorial-photo">
+          <img
+            src="assets/product-2.jpg"
+            alt="A white blouse styled with relaxed blue denim"
+            loading="lazy"
+            width="900"
+            height="1200"
+          />
+        </div>
+        <div class="editorial-copy">
+          <p class="eyebrow">A LITTLE INSPIRATION GOES A LONG WAY</p>
+          <h2>
+            Good pieces.<br />
+            <em>Great together.</em>
+          </h2>
+          <p>
+            One top. Your favorite bottoms. A layer that brings it all together.
+            Play with the possibilities and make the look your own.
+          </p>
+          <a class="button dark" href="lookbook.html#builder"
+            >Build your outfit</a
+          ><span class="editorial-star" aria-hidden="true">✧</span>
+        </div>
+      </section>
+      <section class="section-wrap">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">THE LUNA LOOKBOOK</p>
+            <h2>A mood for <em>every day.</em></h2>
+          </div>
+          <a class="text-link" href="lookbook.html">Explore all six looks</a>
+        </div>
+        <div id="featured-looks" class="looks-grid"></div>
+      </section>
+      <section class="home-story section-wrap">
+        <p class="eyebrow">LESS “WHAT’S IN?” · MORE “THAT’S ME.”</p>
+        <h2>
+          Style is personal.<br />
+          <em>Keep it that way.</em>
+        </h2>
+        <p>
+          Luna is an imaginary little corner of the fashion world, built around
+          the confidence to do your own thing. Soft colors. Comfortable shapes.
+          Plenty of possibility.
+        </p>
+        <a class="text-link" href="about.html">Get to know Luna</a
+        ><span aria-hidden="true">☾</span>
+      </section>
+    </main>
+    <footer class="footer">
+      <div class="footer-top">
+        <div>
+          <a class="brand" href="index.html" aria-label="Luna Wear home"
+            ><img
+              src="assets/logo.svg"
+              width="36"
+              height="36"
+              alt=""
+            />luna<span>wear</span><sup>✦</sup></a
+          >
+          <p>Good outfits. Better moods.</p>
+        </div>
+        <div class="footer-links">
+          <div>
+            <h3>Explore</h3>
+            <a href="shop.html">The collection</a
+            ><a href="shop.html?view=new">New arrivals</a
+            ><a href="shop.html?view=favorites">Your favorites</a>
+          </div>
+          <div>
+            <h3>Make it yours</h3>
+            <a href="lookbook.html">The lookbook</a
+            ><a href="lookbook.html#builder">Build an outfit</a
+            ><a href="about.html#faq">Questions & answers</a>
+          </div>
+          <div>
+            <h3>A little about us</h3>
+            <a href="about.html">Our story</a
+            ><a href="about.html#contact">Say hello</a
+            ><a href="assets/IMAGE-CREDITS.md">Photo credits</a>
+          </div>
+        </div>
+      </div>
+      <div class="footer-wordmark" aria-hidden="true">a little more you.</div>
+      <div class="footer-bottom">
+        <span>© 2026 Luna Wear · Imagined with care.</span
+        ><span
+          >Educational demonstration · Not a real store · No payments or real
+          orders</span
+        >
+      </div>
+    </footer>
+    <dialog
+      id="product-dialog"
+      class="product-dialog"
+      aria-labelledby="detail-title"
+    >
+      <button
+        class="close-button"
+        data-close="product-dialog"
+        aria-label="Close product details"
+      >
+        ×
+      </button>
+      <div id="product-details"></div>
+    </dialog>
+    <dialog id="cart-dialog" class="cart-dialog" aria-labelledby="cart-title">
+      <div class="cart-heading">
+        <div>
+          <p class="eyebrow">YOUR GOOD-MOOD PICKS</p>
+          <h2 id="cart-title">Your shopping bag <em>♡</em></h2>
+        </div>
+        <button
+          class="close-button"
+          data-close="cart-dialog"
+          aria-label="Close shopping bag"
+        >
+          ×
+        </button>
+      </div>
+      <div id="cart-items"></div>
+      <div id="cart-summary"></div>
+    </dialog>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <noscript
+      ><div class="noscript">
+        Please enable JavaScript to explore products and use the demo shopping
+        features.
+      </div></noscript
+    >
+  </body>
+</html>

@@ -1,0 +1,572 @@
+/* Luna Wear interaction layer.
+   Data lives in data.js. Each page initializes only the features it contains. */
+(() => {
+  "use strict";
+  const { products, looks } = window.LunaData;
+  const $ = (selector) => document.querySelector(selector);
+  const $$ = (selector) => [...document.querySelectorAll(selector)];
+  const product = (id) => products.find((p) => p.id === Number(id));
+  const money = (value) => `${value.toLocaleString("en-US")} MAD`;
+  // Escape text before it is used in an HTML template (including search terms).
+  const escape = (value) =>
+    String(value).replace(
+      /[&<>"']/g,
+      (char) =>
+        ({
+          "&": "&amp;",
+          "<": "&lt;",
+          ">": "&gt;",
+          '"': "&quot;",
+          "'": "&#39;",
+        })[char],
+    );
+  const LIMIT = 10;
+  let toastTimer;
+  let detailOrigin;
+  function readSaved(key, fallback) {
+    try {
+      return JSON.parse(localStorage.getItem(key)) ?? fallback;
+    } catch {
+      return fallback;
+    }
+  }
+  function loadFavorites() {
+    const saved = readSaved("luna-favorites", []);
+    return new Set(
+      Array.isArray(saved)
+        ? saved.filter((id) => product(id) && Number.isInteger(id))
+        : [],
+    );
+  }
+  function loadCart() {
+    const saved = readSaved("luna-cart", []);
+    const valid = [];
+    if (!Array.isArray(saved)) return valid;
+    saved.forEach((item) => {
+      if (
+        !item ||
+        !Number.isInteger(item.id) ||
+        !product(item.id)?.sizes.includes(item.size) ||
+        !Number.isInteger(item.quantity) ||
+        item.quantity < 1
+      )
+        return;
+      const existing = valid.find(
+        (row) => row.id === item.id && row.size === item.size,
+      );
+      if (existing)
+        existing.quantity = Math.min(LIMIT, existing.quantity + item.quantity);
+      else
+        valid.push({
+          id: item.id,
+          size: item.size,
+          quantity: Math.min(LIMIT, item.quantity),
+        });
+    });
+    return valid;
+  }
+  let favorites = loadFavorites();
+  let cart = loadCart();
+  function saveState() {
+    try {
+      localStorage.setItem("luna-favorites", JSON.stringify([...favorites]));
+      localStorage.setItem("luna-cart", JSON.stringify(cart));
+    } catch {
+      /* With storage blocked, the current page still works. */
+    }
+    updateCounts();
+  }
+  function updateCounts() {
+    const count = cart.reduce((sum, row) => sum + row.quantity, 0);
+    $("#cart-count").textContent = count;
+    $("#cart-toggle").setAttribute(
+      "aria-label",
+      `Open shopping bag, ${count} items`,
+    );
+    $("#favorite-count").textContent = favorites.size;
+    $("#favorite-count").hidden = !favorites.size;
+    $$("[data-favorite]").forEach((button) => {
+      const p = product(button.dataset.favorite);
+      const saved = favorites.has(p.id);
+      button.classList.toggle("saved", saved);
+      button.setAttribute("aria-pressed", String(saved));
+      button.setAttribute(
+        "aria-label",
+        `${saved ? "Remove" : "Save"} ${p.name} ${saved ? "from" : "to"} favorites`,
+      );
+      button.textContent = saved ? "♥" : "♡";
+    });
+  }
+  function notify(message) {
+    clearTimeout(toastTimer);
+    $("#toast").textContent = message;
+    $("#toast").classList.add("visible");
+    toastTimer = setTimeout(
+      () => $("#toast").classList.remove("visible"),
+      3000,
+    );
+  }
+
+  // Validate the complete batch BEFORE modifying the cart. An outfit is all-or-nothing.
+  function addItems(items) {
+    if (
+      !items.length ||
+      items.some((item) => !product(item.id)?.sizes.includes(item.size))
+    )
+      return "Please choose a size for each selected piece.";
+    const next = cart.map((row) => ({ ...row }));
+    for (const item of items) {
+      const existing = next.find(
+        (row) => row.id === item.id && row.size === item.size,
+      );
+      if (existing?.quantity >= LIMIT)
+        return `${product(item.id).name} in ${item.size} has reached the demo limit of ${LIMIT}. Nothing was added.`;
+      if (existing) existing.quantity++;
+      else next.push({ id: item.id, size: item.size, quantity: 1 });
+    }
+    cart = next;
+    saveState();
+    return "";
+  }
+
+  function card(p) {
+    const saved = favorites.has(p.id);
+    return `<article class="product-card"><div class="product-photo"><button class="photo-link" data-product="${p.id}" aria-label="View ${escape(p.name)}"><img src="${p.image}" alt="${escape(p.name)} in ${escape(p.color.toLowerCase())}" width="600" height="800" loading="lazy"></button>${p.isNew ? '<span class="product-badge">NEW</span>' : ""}<button class="favorite-button ${saved ? "saved" : ""}" data-favorite="${p.id}" aria-label="${saved ? "Remove" : "Save"} ${escape(p.name)} ${saved ? "from" : "to"} favorites" aria-pressed="${saved}">${saved ? "♥" : "♡"}</button><button class="quick-view" data-product="${p.id}">Discover this piece</button></div><div class="product-info"><h3 class="product-name"><button data-product="${p.id}">${escape(p.name)}</button></h3><div class="product-meta"><p>${escape(p.color)}</p><span class="price">${money(p.price)}</span></div></div></article>`;
+  }
+
+  // Shop filters combine; they never silently override each other.
+  let category = "All";
+  function renderProducts() {
+    if (!$("#product-grid")) return;
+    const query = $("#search").value.trim().toLowerCase();
+    const max = Number($("#max-price").value);
+    let visible = products.filter(
+      (p) =>
+        (category === "All" || p.category === category) &&
+        (!$("#new-only").checked || p.isNew) &&
+        (!$("#favorites-only").checked || favorites.has(p.id)) &&
+        p.price <= max &&
+        `${p.name} ${p.color} ${p.category}`.toLowerCase().includes(query),
+    );
+    const sort = $("#sort").value;
+    if (sort === "low") visible.sort((a, b) => a.price - b.price);
+    if (sort === "high") visible.sort((a, b) => b.price - a.price);
+    if (sort === "name") visible.sort((a, b) => a.name.localeCompare(b.name));
+    $("#product-grid").innerHTML = visible.map(card).join("");
+    $("#results-count").textContent =
+      `${visible.length} ${visible.length === 1 ? "piece" : "pieces"} to make your own`;
+    $("#empty-state").hidden = visible.length > 0;
+    $("#price-output").textContent = money(max);
+    $$("[data-category]").forEach((button) => {
+      button.classList.toggle("active", button.dataset.category === category);
+      button.setAttribute(
+        "aria-pressed",
+        String(button.dataset.category === category),
+      );
+    });
+    const chips = [];
+    if (category !== "All") chips.push(["category", category]);
+    if (query) chips.push(["search", `Search: ${$("#search").value.trim()}`]);
+    if ($("#new-only").checked) chips.push(["new", "New arrivals"]);
+    if ($("#favorites-only").checked) chips.push(["favorites", "Favorites"]);
+    if (max < 600) chips.push(["price", `Up to ${money(max)}`]);
+    $("#active-filters").innerHTML =
+      chips
+        .map(
+          ([key, label]) =>
+            `<button class="filter-chip" data-clear-filter="${key}" aria-label="Remove filter: ${escape(label)}">${escape(label)} ×</button>`,
+        )
+        .join("") +
+      (chips.length
+        ? '<button class="text-button" data-reset-filters>Clear all</button>'
+        : "");
+  }
+  function resetFilters() {
+    category = "All";
+    $("#search").value = "";
+    $("#new-only").checked = false;
+    $("#favorites-only").checked = false;
+    $("#max-price").value = "600";
+    $("#sort").value = "featured";
+    renderProducts();
+    $(".filter").focus({ preventScroll: true });
+  }
+  if ($("#product-grid")) {
+    const params = new URLSearchParams(location.search);
+    if (
+      ["Tops", "Bottoms", "Dresses", "Layers"].includes(params.get("category"))
+    )
+      category = params.get("category");
+    $("#new-only").checked = params.get("view") === "new";
+    $("#favorites-only").checked = params.get("view") === "favorites";
+    ["search", "max-price"].forEach((id) =>
+      $(`#${id}`).addEventListener("input", renderProducts),
+    );
+    ["sort", "new-only", "favorites-only"].forEach((id) =>
+      $(`#${id}`).addEventListener("change", renderProducts),
+    );
+    $("#reset-filters").addEventListener("click", resetFilters);
+    renderProducts();
+    if (location.hash === "#search") $("#search").focus();
+  }
+  if ($("#new-grid"))
+    $("#new-grid").innerHTML = products
+      .filter((p) => p.isNew)
+      .slice(0, 6)
+      .map(card)
+      .join("");
+
+  // Native dialogs provide modal keyboard focus and Escape-to-close behavior.
+  function openDialog(id) {
+    $$(".header nav.open").forEach((nav) => nav.classList.remove("open"));
+    setMenu(false);
+    const dialog = $(`#${id}`);
+    if (!dialog.open) dialog.showModal();
+    document.body.classList.add("modal-open");
+  }
+  $$("dialog").forEach((dialog) => {
+    dialog.addEventListener("close", () => {
+      document.body.classList.toggle("modal-open", Boolean($("dialog[open]")));
+      if (dialog.id === "product-dialog" && detailOrigin?.isConnected)
+        detailOrigin.focus({ preventScroll: true });
+    });
+    dialog.addEventListener("click", (event) => {
+      if (event.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (
+        event.clientX < r.left ||
+        event.clientX > r.right ||
+        event.clientY < r.top ||
+        event.clientY > r.bottom
+      )
+        dialog.close();
+    });
+  });
+  const measurements = [
+    ["XS", "80–84", "62–66", "86–90"],
+    ["S", "85–89", "67–71", "91–95"],
+    ["M", "90–94", "72–76", "96–100"],
+    ["L", "95–101", "77–83", "101–107"],
+    ["XL", "102–108", "84–90", "108–114"],
+  ];
+  function showProduct(id) {
+    const p = product(id);
+    if (!p) return;
+    if (!$("#product-dialog").open) detailOrigin = document.activeElement;
+    const related = [
+      ...products.filter((x) => x.category === p.category && x.id !== p.id),
+      ...products.filter((x) => x.category !== p.category),
+    ].slice(0, 3);
+    $("#product-details").innerHTML =
+      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.category.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div><div class="product-facts"><details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
+        .map(
+          (row) =>
+            `<tr><th scope="row">${row[0]}</th>${row
+              .slice(1)
+              .map((n) => `<td>${n}</td>`)
+              .join("")}</tr>`,
+        )
+        .join(
+          "",
+        )}</tbody></table></details><details><summary>Fit, fabric & care</summary><p>${escape(p.fit)}</p><p>Fictional fabric description: ${escape(p.fabric)}.</p><p>${escape(p.care)}</p></details></div><p class="detail-note">Imaginary product · Illustrative styling photograph · No real orders.</p><div class="related-products"><h3>A few more you might love</h3><div class="related-list">${related.map((x) => `<button data-product="${x.id}"><img src="${x.image}" alt="${escape(x.name)}" loading="lazy">${escape(x.name)}</button>`).join("")}</div></div></div>`;
+    $("#add-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      const size = new FormData(event.currentTarget).get("size");
+      const error = addItems([{ id: p.id, size }]);
+      if (error) {
+        $("#add-status").textContent = error;
+        return;
+      }
+      $("#add-status").innerHTML =
+        `<p>${escape(p.name)} · ${size} added to your bag.</p><button class="text-button" data-view-bag>View bag</button>`;
+    });
+    openDialog("product-dialog");
+    $("#product-dialog").scrollTop = 0;
+    $("#product-dialog>.close-button").focus({ preventScroll: true });
+  }
+  function openCart() {
+    if ($("#product-dialog").open) $("#product-dialog").close();
+    renderCart();
+    openDialog("cart-dialog");
+  }
+  function renderCart() {
+    if (!cart.length) {
+      $("#cart-items").innerHTML =
+        '<div class="cart-empty"><span>♡</span><h3>Your next favorite is waiting.</h3><p>Your shopping bag is empty.</p><a class="button dark" href="shop.html">Explore the collection</a></div>';
+      $("#cart-summary").innerHTML = "";
+      return;
+    }
+    $("#cart-items").innerHTML = cart
+      .map((item, index) => {
+        const p = product(item.id);
+        return `<article class="cart-item"><img src="${p.image}" alt="${escape(p.name)}"><div><h3>${escape(p.name)}</h3><p>Size ${item.size} · ${money(p.price)}</p><div class="cart-controls"><button class="quantity-button" data-quantity="${index}" data-change="-1" aria-label="Decrease ${escape(p.name)}, size ${item.size}" ${item.quantity === 1 ? "disabled" : ""}>−</button><span aria-label="Quantity">${item.quantity}</span><button class="quantity-button" data-quantity="${index}" data-change="1" aria-label="Increase ${escape(p.name)}, size ${item.size}" ${item.quantity === LIMIT ? "disabled" : ""}>+</button><button class="remove-item" data-remove="${index}" aria-label="Remove ${escape(p.name)}, size ${item.size}">Remove</button></div></div></article>`;
+      })
+      .join("");
+    const total = cart.reduce(
+      (sum, row) => sum + product(row.id).price * row.quantity,
+      0,
+    );
+    $("#cart-summary").innerHTML =
+      `<div class="cart-total"><span>Total</span><strong>${money(total)}</strong></div><p class="cart-demo-note">Just an imaginary shopping trip. No shipping, payments, or personal details. Maximum 10 pieces per size.</p><button class="button dark" id="demo-checkout">Finish demo shopping</button><p id="checkout-status" class="cart-demo-note" role="status"></p>`;
+    $("#demo-checkout").onclick = () => {
+      $("#checkout-status").textContent =
+        "Your demo is complete! No order was placed and no payment was taken. Your bag is kept so you can keep exploring.";
+    };
+  }
+  $("#cart-toggle").addEventListener("click", openCart);
+
+  // Curated looks reference the same catalog; prices never need to be duplicated.
+  function lookCard(look, full = false) {
+    const p = product(look.image);
+    const url = `lookbook.html?look=${look.id}#builder`;
+    return `<article class="look-card"><a class="look-photo" href="${url}" ${full ? `data-look="${look.id}"` : ""} aria-label="Style ${escape(look.name)}"><img src="${p.image}" alt="${escape(look.name)} outfit inspiration" width="600" height="800" loading="lazy"><span>${look.items.length} pieces · ${money(look.items.reduce((sum, id) => sum + product(id).price, 0))}</span></a><h3>${escape(look.name)}</h3><p class="look-mood">${escape(look.mood)}</p>${full ? `<p>${escape(look.note)}</p><div class="look-items">${look.items.map((id) => `<button data-product="${id}" aria-label="View ${escape(product(id).name)}"><img src="${product(id).image}" alt="${escape(product(id).name)}" loading="lazy"></button>`).join("")}</div>` : ""}<a class="text-link" href="${url}" ${full ? `data-look="${look.id}"` : ""}>Make this look yours</a></article>`;
+  }
+  if ($("#featured-looks"))
+    $("#featured-looks").innerHTML = looks
+      .slice(0, 3)
+      .map((look) => lookCard(look))
+      .join("");
+  if ($("#all-looks"))
+    $("#all-looks").innerHTML = looks
+      .map((look) => lookCard(look, true))
+      .join("");
+  const slots = [
+    { key: "top", label: "The top", category: "Tops" },
+    { key: "bottom", label: "The bottoms", category: "Bottoms" },
+    { key: "layer", label: "The layer", category: "Layers" },
+  ];
+  let outfit = {
+    top: { id: null, size: "" },
+    bottom: { id: null, size: "" },
+    layer: { id: null, size: "" },
+  };
+  function outfitMessage(message, success = false) {
+    $("#outfit-status").textContent = message;
+    if (success)
+      $("#outfit-status").insertAdjacentHTML(
+        "beforeend",
+        ' <button class="text-button" data-view-bag>View bag</button>',
+      );
+  }
+  function renderBuilder() {
+    if (!$("#outfit-builder")) return;
+    $("#outfit-builder").innerHTML = slots
+      .map((slot) => {
+        const selected = outfit[slot.key],
+          p = product(selected.id);
+        return `<article class="outfit-slot"><div class="slot-heading"><h3>${slot.label}</h3><span>${slot.key === "layer" ? "Optional finishing touch" : "Your essential piece"}</span></div><div class="slot-preview">${p ? `<img src="${p.image}" alt="${escape(p.name)}"><span class="slot-price">${money(p.price)}</span>` : `<div class="slot-placeholder"><span>✧</span>${slot.key === "layer" ? "A little extra lovely" : "Your next favorite goes here"}</div>`}</div><label for="outfit-${slot.key}">Choose ${slot.key === "bottom" ? "bottoms" : `a ${slot.key}`}</label><select id="outfit-${slot.key}" data-outfit-product="${slot.key}"><option value="">${slot.key === "layer" ? "No layer for now" : "Choose a piece"}</option>${products
+          .filter((x) => x.category === slot.category)
+          .map(
+            (x) =>
+              `<option value="${x.id}" ${p?.id === x.id ? "selected" : ""}>${escape(x.name)} · ${money(x.price)}</option>`,
+          )
+          .join(
+            "",
+          )}</select><label for="size-${slot.key}">Size${slot.key === "layer" ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Choose a size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select><div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.key === "layer" ? '<button class="text-button" data-remove-layer>Remove layer</button>' : ""}` : ""}</div></article>`;
+      })
+      .join("");
+    updateBuilder();
+  }
+  function updateBuilder() {
+    const selected = Object.values(outfit).filter((row) => row.id);
+    const total = selected.reduce((sum, row) => sum + product(row.id).price, 0);
+    $("#outfit-total").textContent = money(total);
+    const ready =
+      outfit.top.id &&
+      outfit.bottom.id &&
+      selected.every((row) => product(row.id).sizes.includes(row.size));
+    $("#add-outfit").disabled = !ready;
+    outfitMessage(
+      ready
+        ? "Your look is ready. Add it to your demo bag."
+        : !outfit.top.id || !outfit.bottom.id
+          ? "Choose a top and bottoms to get started."
+          : "Choose a size for each selected piece.",
+    );
+  }
+  function loadLook(id, focus = false) {
+    const look = looks.find((x) => x.id === id);
+    if (!look) return;
+    outfit = {
+      top: { id: null, size: "" },
+      bottom: { id: null, size: "" },
+      layer: { id: null, size: "" },
+    };
+    look.items.forEach((id) => {
+      const slot = slots.find((s) => s.category === product(id).category);
+      if (slot) outfit[slot.key].id = id;
+    });
+    renderBuilder();
+    outfitMessage(
+      `${look.name} is on your styling board. Choose your sizes or swap a piece.`,
+    );
+    if (focus) {
+      $("#builder").scrollIntoView();
+      $("#outfit-top").focus({ preventScroll: true });
+    }
+  }
+  if ($("#outfit-builder")) {
+    renderBuilder();
+    const initialLook = new URLSearchParams(location.search).get("look");
+    if (initialLook) loadLook(initialLook);
+    $("#outfit-builder").addEventListener("change", (event) => {
+      const key = event.target.dataset.outfitProduct;
+      const sizeKey = event.target.dataset.outfitSize;
+      if (key) {
+        outfit[key] = { id: Number(event.target.value) || null, size: "" };
+        renderBuilder();
+        $(`#outfit-${key}`).focus({ preventScroll: true });
+      }
+      if (sizeKey) {
+        outfit[sizeKey].size = event.target.value;
+        updateBuilder();
+      }
+    });
+    $("#reset-outfit").onclick = () => {
+      outfit = {
+        top: { id: null, size: "" },
+        bottom: { id: null, size: "" },
+        layer: { id: null, size: "" },
+      };
+      renderBuilder();
+      $("#outfit-top").focus({ preventScroll: true });
+    };
+    $("#add-outfit").onclick = () => {
+      if (!outfit.top.id || !outfit.bottom.id) return;
+      const error = addItems(Object.values(outfit).filter((row) => row.id));
+      outfitMessage(
+        error || "Your complete outfit was added to the bag. Lovely together.",
+        !error,
+      );
+    };
+  }
+
+  // One delegated click listener also works for cards created after filtering.
+  document.addEventListener("click", (event) => {
+    const target = event.target.closest("button,a");
+    if (!target) return;
+    if (target.dataset.product) showProduct(target.dataset.product);
+    if (target.dataset.favorite) {
+      const id = Number(target.dataset.favorite);
+      favorites.has(id) ? favorites.delete(id) : favorites.add(id);
+      saveState();
+      if ($("#favorites-only")?.checked) {
+        renderProducts();
+        const replacement = $(`[data-favorite="${id}"]`);
+        (replacement || $("#favorites-only")).focus({ preventScroll: true });
+      }
+      notify(
+        favorites.has(id)
+          ? "Saved to your favorites."
+          : "Removed from favorites.",
+      );
+    }
+    if (target.dataset.category) {
+      category = target.dataset.category;
+      renderProducts();
+    }
+    if (target.hasAttribute("data-reset-filters")) resetFilters();
+    if (target.dataset.clearFilter) {
+      const key = target.dataset.clearFilter;
+      if (key === "category") category = "All";
+      if (key === "search") $("#search").value = "";
+      if (key === "new") $("#new-only").checked = false;
+      if (key === "favorites") $("#favorites-only").checked = false;
+      if (key === "price") $("#max-price").value = "600";
+      renderProducts();
+      $(".filter").focus({ preventScroll: true });
+    }
+    if (target.dataset.close) $(`#${target.dataset.close}`).close();
+    if (target.hasAttribute("data-view-bag")) openCart();
+    if (
+      target.hasAttribute("data-quantity") ||
+      target.hasAttribute("data-remove")
+    ) {
+      const index = Number(target.dataset.quantity ?? target.dataset.remove);
+      if (target.hasAttribute("data-remove")) cart.splice(index, 1);
+      else
+        cart[index].quantity = Math.max(
+          1,
+          Math.min(LIMIT, cart[index].quantity + Number(target.dataset.change)),
+        );
+      saveState();
+      renderCart();
+      const next = target.hasAttribute("data-quantity")
+        ? $(
+            `[data-quantity="${index}"][data-change="${target.dataset.change}"]`,
+          )
+        : null;
+      (next && !next.disabled ? next : $("#cart-dialog .close-button")).focus({
+        preventScroll: true,
+      });
+    }
+    if (target.dataset.look) {
+      event.preventDefault();
+      loadLook(target.dataset.look, true);
+    }
+    if (target.hasAttribute("data-remove-layer")) {
+      outfit.layer = { id: null, size: "" };
+      renderBuilder();
+      $("#outfit-layer").focus({ preventScroll: true });
+    }
+  });
+
+  function setMenu(open) {
+    $(".menu-toggle").setAttribute("aria-expanded", String(open));
+    $(".menu-toggle").setAttribute(
+      "aria-label",
+      open ? "Close navigation" : "Open navigation",
+    );
+    $("#main-nav").classList.toggle("open", open);
+  }
+  $(".menu-toggle").onclick = () =>
+    setMenu($(".menu-toggle").getAttribute("aria-expanded") !== "true");
+  document.addEventListener("keydown", (event) => {
+    if (
+      event.key === "Escape" &&
+      $(".menu-toggle").getAttribute("aria-expanded") === "true"
+    ) {
+      setMenu(false);
+      $(".menu-toggle").focus();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (!event.target.closest(".header")) setMenu(false);
+  });
+  $("#main-nav").addEventListener("click", (event) => {
+    if (event.target.closest("a")) setMenu(false);
+  });
+  if ($("#contact-form")) {
+    $("#contact-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      if (!$("#message").value.trim()) {
+        $("#message").setCustomValidity("Please enter a pretend message.");
+        $("#message").reportValidity();
+        return;
+      }
+      if (!event.currentTarget.reportValidity()) return;
+      event.currentTarget.reset();
+      $("#form-status").textContent =
+        "Thanks for trying it! Your demo message was cleared. Nothing was sent or saved.";
+    });
+    $("#message").addEventListener("input", () =>
+      $("#message").setCustomValidity(""),
+    );
+  }
+  // Refresh when returning with browser Back, or when another tab changes the bag.
+  function syncSaved() {
+    cart = loadCart();
+    favorites = loadFavorites();
+    updateCounts();
+    renderProducts();
+    if ($("#cart-dialog").open) renderCart();
+  }
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) syncSaved();
+  });
+  window.addEventListener("storage", (event) => {
+    if (!event.key || ["luna-cart", "luna-favorites"].includes(event.key))
+      syncSaved();
+  });
+  updateCounts();
+})();
