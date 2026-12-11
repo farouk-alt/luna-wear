@@ -40,3 +40,9 @@ The additional photographs below were downloaded at 800px width and JPEG quality
 | product-22.jpg | Ivory dress with pink floral detail — Elist Nguyen | https://images.unsplash.com/photo-1775527667818-3f0629005d21 | https://unsplash.com/photos/woman-in-floral-dress-with-flowers-outdoors-puafCbOhufg |
 | product-23.jpg | Oversized stone blazer — Alina Matveycheva | https://images.unsplash.com/photo-1747817330507-3d008dc5b324 | https://unsplash.com/photos/a-woman-poses-in-an-oversized-blazer-ipwSbsAjzLo |
 | product-24.jpg | Camel coat by the sea — Margo Evardson | https://images.unsplash.com/photo-1770644935636-7105430e2e52 | https://unsplash.com/photos/woman-in-a-beige-coat-by-the-water-oMVzDzJ-8Wk |
+
+## Studio catalog
+
+These individual garment images were generated with OpenAI ImageGen for this educational project. They illustrate fictional products. The original fashion photographs above provide editorial inspiration.
+
+piece-1.png, piece-2.png, piece-3.png, piece-4.png, piece-5.png, piece-6.png, piece-7.png, piece-8.png, piece-9.png, piece-10.png, piece-11.png, piece-12.png, piece-13.png, piece-14.png, piece-15.png, piece-16.png, piece-17.png, piece-18.png, piece-19.png, piece-20.png, piece-21.png, piece-22.png, piece-23.png, piece-24.png, piece-25.png, piece-26.png, piece-27.png, piece-28.png, piece-29.png, piece-30.png, piece-31.png, piece-32.png, piece-33.png, piece-34.png, piece-35.png, piece-36.png, piece-37.png, piece-38.png, piece-39.png, piece-40.png, piece-41.png, piece-42.png, piece-43.png, piece-44.png, piece-45.png, piece-46.png, piece-47.png, piece-48.png

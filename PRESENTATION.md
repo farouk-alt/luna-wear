@@ -18,7 +18,7 @@ It has four pages: Home, Shop, Lookbook, and About & Contact. It is a school dem
 ## Features to show
 
 - A custom moon logo and shared navigation with a mobile menu.
-- 24 products divided into tops, bottoms, dresses and layers.
+- 48 products across 20 garment types, divided into tops, bottoms, dresses and layers.
 - Search, combined category and price filters, new arrivals, favorites and sorting.
 - Product details, MAD prices, size selection, a demonstration size guide and related pieces.
 - A shopping bag with quantity controls, removal and an automatically calculated total.
@@ -55,7 +55,7 @@ Browser local storage remembers the bag and favorite product IDs. It does not sa
 
 ## Live demonstration (about three minutes)
 
-1. Open Home. Explain the logo, palette and photographic categories.
+1. Open Home. Explain the logo, palette and category images.
 2. Open Shop and choose Tops. Set a maximum price, then clear the filters.
 3. Search for “lavender,” open the knit, and expand the demonstration size guide.
 4. Choose size M, add it to the bag, increase its quantity, and show the MAD total.
@@ -73,7 +73,7 @@ Hello everyone. Today I am presenting Luna Wear, a fictional clothing website wi
 
 My goal was to create a modern boutique that is attractive, easy to understand and interactive. I chose lavender, soft pink, cream and charcoal for the visual identity, and a moon symbol for the logo.
 
-The website has four pages. Home introduces the collection. Shop presents twenty-four clothing products. The Lookbook gives outfit inspiration and lets visitors build their own look. The last page explains the brand idea and contains questions and a demonstration contact form.
+The website has four pages. Home introduces the collection. Shop presents forty-eight clothing products. The Lookbook gives outfit inspiration and lets visitors build their own look. The last page explains the brand idea and contains questions and a demonstration contact form.
 
 I used three technologies. HTML gives the pages their structure. CSS controls the design and makes it adapt to different screen sizes. JavaScript makes the shopping features work.
 
@@ -81,7 +81,7 @@ Visitors can search for clothes, filter by category or price, and save favorites
 
 My favorite feature is Build an Outfit. Visitors choose a top, bottoms and an optional layer. They select a size for each piece and can add the whole look to the bag. JavaScript checks the complete outfit before adding it.
 
-The project does not need a database. Product information is stored in a JavaScript array, and the browser can remember the bag and favorites. The photographs are stored locally, with their sources listed in the credits.
+The project does not need a database. Product information is stored in a JavaScript array, and the browser can remember the bag and favorites. The garment images are AI-generated. The fashion photographs are stored locally, with their sources listed in the credits.
 
 This is only an educational demonstration. No real orders, payments or personal-information submissions are possible. The project helped me understand how design and code work together to create a complete website.
 

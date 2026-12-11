@@ -84,7 +84,10 @@
       `Open shopping bag, ${count} items`,
     );
     $("#favorite-count").textContent = favorites.size;
-    $("#favorite-count").hidden = !favorites.size;
+    $("#favorite-count").parentElement.setAttribute(
+      "aria-label",
+      "View favorites, " + favorites.size + " saved",
+    );
     $$("[data-favorite]").forEach((button) => {
       const p = product(button.dataset.favorite);
       const saved = favorites.has(p.id);
@@ -136,17 +139,22 @@
 
   // Shop filters combine; they never silently override each other.
   let category = "All";
+  const types = [...new Set(products.map((p) => p.type))].sort();
   function renderProducts() {
     if (!$("#product-grid")) return;
     const query = $("#search").value.trim().toLowerCase();
     const max = Number($("#max-price").value);
     let visible = products.filter(
       (p) =>
-        (category === "All" || p.category === category) &&
+        (category === "All" ||
+          p.category === category ||
+          p.type === category) &&
         (!$("#new-only").checked || p.isNew) &&
         (!$("#favorites-only").checked || favorites.has(p.id)) &&
         p.price <= max &&
-        `${p.name} ${p.color} ${p.category}`.toLowerCase().includes(query),
+        `${p.name} ${p.color} ${p.category} ${p.type}`
+          .toLowerCase()
+          .includes(query),
     );
     const sort = $("#sort").value;
     if (sort === "low") visible.sort((a, b) => a.price - b.price);
@@ -164,6 +172,7 @@
         String(button.dataset.category === category),
       );
     });
+    $("#garment").value = types.includes(category) ? category : "";
     const chips = [];
     if (category !== "All") chips.push(["category", category]);
     if (query) chips.push(["search", `Search: ${$("#search").value.trim()}`]);
@@ -192,9 +201,16 @@
     $(".filter").focus({ preventScroll: true });
   }
   if ($("#product-grid")) {
+    for (const type of types) $("#garment").add(new Option(type, type));
+    $("#garment").addEventListener("change", (event) => {
+      category = event.target.value || "All";
+      renderProducts();
+    });
     const params = new URLSearchParams(location.search);
     if (
-      ["Tops", "Bottoms", "Dresses", "Layers"].includes(params.get("category"))
+      ["Tops", "Bottoms", "Dresses", "Layers", ...types].includes(
+        params.get("category"),
+      )
     )
       category = params.get("category");
     $("#new-only").checked = params.get("view") === "new";
@@ -258,7 +274,7 @@
       ...products.filter((x) => x.category !== p.category),
     ].slice(0, 3);
     $("#product-details").innerHTML =
-      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.category.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div><div class="product-facts"><details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
+      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div><div class="product-facts"><details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
         .map(
           (row) =>
             `<tr><th scope="row">${row[0]}</th>${row
@@ -268,7 +284,7 @@
         )
         .join(
           "",
-        )}</tbody></table></details><details><summary>Fit, fabric & care</summary><p>${escape(p.fit)}</p><p>Fictional fabric description: ${escape(p.fabric)}.</p><p>${escape(p.care)}</p></details></div><p class="detail-note">Imaginary product · Illustrative styling photograph · No real orders.</p><div class="related-products"><h3>A few more you might love</h3><div class="related-list">${related.map((x) => `<button data-product="${x.id}"><img src="${x.image}" alt="${escape(x.name)}" loading="lazy">${escape(x.name)}</button>`).join("")}</div></div></div>`;
+        )}</tbody></table></details><details><summary>Fit, fabric & care</summary><p>${escape(p.fit)}</p><p>Fictional fabric description: ${escape(p.fabric)}.</p><p>${escape(p.care)}</p></details></div><p class="detail-note">Imaginary product · AI-generated product image · No real orders.</p><div class="related-products"><h3>A few more you might love</h3><div class="related-list">${related.map((x) => `<button data-product="${x.id}"><img src="${x.image}" alt="${escape(x.name)}" loading="lazy">${escape(x.name)}</button>`).join("")}</div></div></div>`;
     $("#add-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const size = new FormData(event.currentTarget).get("size");
@@ -317,9 +333,8 @@
 
   // Curated looks reference the same catalog; prices never need to be duplicated.
   function lookCard(look, full = false) {
-    const p = product(look.image);
     const url = `lookbook.html?look=${look.id}#builder`;
-    return `<article class="look-card"><a class="look-photo" href="${url}" ${full ? `data-look="${look.id}"` : ""} aria-label="Style ${escape(look.name)}"><img src="${p.image}" alt="${escape(look.name)} outfit inspiration" width="600" height="800" loading="lazy"><span>${look.items.length} pieces · ${money(look.items.reduce((sum, id) => sum + product(id).price, 0))}</span></a><h3>${escape(look.name)}</h3><p class="look-mood">${escape(look.mood)}</p>${full ? `<p>${escape(look.note)}</p><div class="look-items">${look.items.map((id) => `<button data-product="${id}" aria-label="View ${escape(product(id).name)}"><img src="${product(id).image}" alt="${escape(product(id).name)}" loading="lazy"></button>`).join("")}</div>` : ""}<a class="text-link" href="${url}" ${full ? `data-look="${look.id}"` : ""}>Make this look yours</a></article>`;
+    return `<article class="look-card"><a class="look-photo" href="${url}" ${full ? `data-look="${look.id}"` : ""} aria-label="Style ${escape(look.name)}"><img src="${look.photo}" alt="${escape(look.name)} outfit inspiration" width="600" height="800" loading="lazy"><span>${look.items.length} pieces · ${money(look.items.reduce((sum, id) => sum + product(id).price, 0))}</span></a><h3>${escape(look.name)}</h3><p class="look-mood">${escape(look.mood)}</p>${full ? `<p>${escape(look.note)}</p><div class="look-items">${look.items.map((id) => `<button data-product="${id}" aria-label="View ${escape(product(id).name)}"><img src="${product(id).image}" alt="${escape(product(id).name)}" loading="lazy"></button>`).join("")}</div>` : ""}<a class="text-link" href="${url}" ${full ? `data-look="${look.id}"` : ""}>Make this look yours</a></article>`;
   }
   if ($("#featured-looks"))
     $("#featured-looks").innerHTML = looks

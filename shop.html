@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#e7dff0" />
     <meta
       name="description"
-      content="Explore 24 fictional clothing pieces, save favorites and try our demo shopping bag."
+      content="Explore 48 fictional clothing pieces, save favorites and try our demo shopping bag."
     />
     <title>The collection · Luna Wear</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
@@ -57,7 +57,9 @@
             <path
               d="M20.8 4.6a5.5 5.5 0 0 0-8.8 1 5.5 5.5 0 0 0-8.8-1C-1 9 6 15.7 12 20c6-4.3 13-11 8.8-15.4Z"
             /></svg
-          ><span id="favorite-count" class="mini-count" hidden>0</span></a
+          ><span id="favorite-count" class="mini-count" aria-live="polite"
+            >0</span
+          ></a
         ><button
           class="bag-button"
           id="cart-toggle"
@@ -74,7 +76,7 @@
         <div>
           <p class="eyebrow">THE LUNA WARDROBE</p>
           <h1>Find your <em>kind of lovely.</em></h1>
-          <p>24 pieces. Endless possibilities. Your everyday starts here.</p>
+          <p>48 pieces. Endless possibilities. Your everyday starts here.</p>
         </div>
         <span class="intro-star" aria-hidden="true">✳</span>
       </section>
@@ -119,6 +121,11 @@
               aria-label="Search products"
           /></label>
         </div>
+        <label class="garment-filter"
+          >Shop by piece<select id="garment">
+            <option value="">All garment types</option>
+          </select></label
+        >
         <div class="filter-options">
           <div class="view-options">
             <label class="check-label"

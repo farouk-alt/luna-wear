@@ -20,12 +20,12 @@ Visit `http://127.0.0.1:4173`. Press Ctrl+C in that terminal to stop the preview
 
 | Page            | What it contains                                                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home            | Editorial cover, four photographic category tiles, six new arrivals, featured outfits and a brand introduction.                                             |
-| Shop            | 24 products: eight tops, six bottoms, four dresses and six layers. Search, category filters, new arrivals, favorites, maximum price and price/name sorting. |
+| Home            | Editorial cover, four illustrated category tiles, six new arrivals, featured outfits and a brand introduction.                                             |
+| Shop            | 48 products across 20 garment types, grouped into tops, bottoms, dresses and layers. Search, category filters, new arrivals, favorites, maximum price and price/name sorting. |
 | Lookbook        | Six curated outfits and an interactive Build an Outfit styling board.                                                                                       |
 | About & Contact | Fictional brand story, six FAQ accordions and a simulated contact form.                                                                                     |
 
-All prices are in Moroccan dirhams (MAD). Each product has a photograph, description, color label, available sizes, fit/care information, a demonstration size chart and related products. Photographs illustrate imaginary products; no real merchandise is offered.
+All prices are in Moroccan dirhams (MAD). Each product has an AI-generated garment image, description, color label, available sizes, fit/care information, a demonstration size chart and related products. Photographs illustrate imaginary products; no real merchandise is offered.
 
 ## Try the shopping features
 
@@ -49,7 +49,7 @@ The outfit builder requires a top and bottoms. A layer is optional. Every select
 - `PRESENTATION.md`: a simple explanation, oral presentation and live demo sequence.
 - `.qa/`: optional development tests, preview helpers and validation notes; not required for hosting.
 
-The JavaScript checks which elements exist before setting up page-specific features. Product IDs connect the catalog, saved favorites, bag entries and lookbook outfits. Existing IDs 1–12 remain intact; the expanded catalog adds IDs 13–24.
+The JavaScript checks which elements exist before setting up page-specific features. Product IDs connect the catalog, saved favorites, bag entries and lookbook outfits. Existing IDs 1–12 remain intact; the expanded catalog adds IDs 13–48.
 
 ## Privacy and accessibility
 

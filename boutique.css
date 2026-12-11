@@ -1766,3 +1766,189 @@ summary:focus-visible {
     font-size: 11px;
   }
 }
+
+/* Keep both counters in the header flow, even at two digits. */
+.header-actions .icon-button,
+.bag-button {
+  gap: 5px;
+}
+.mini-count,
+.bag-button #cart-count {
+  position: static;
+  display: inline-grid;
+  place-items: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 5px;
+  border-radius: 20px;
+  font:
+    600 12px/1 Arial,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--lavender);
+}
+.mini-count {
+  background: #f6dce7;
+}
+.type-links,
+.garment-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 9px;
+  font-size: 14px;
+  margin: 20px 0;
+}
+.type-links {
+  justify-content: center;
+  margin: 28px auto 0;
+  max-width: 970px;
+}
+.type-links a,
+.garment-filter select {
+  padding: 10px 16px;
+  border: 1px solid #d9cfe1;
+  border-radius: 30px;
+  color: var(--ink);
+  background: #fff;
+  font: inherit;
+}
+.type-links a:hover,
+.garment-filter select:hover {
+  background: var(--lavender);
+}
+.garment-filter select {
+  min-width: 200px;
+  cursor: pointer;
+}
+
+/* Give the whole garment room. Prices and labels sit outside the image. */
+.product-photo,
+.category-card,
+.slot-preview,
+.detail-image-wrap {
+  background: #faf7f5;
+  border: 1px solid #eee8e5;
+}
+.product-photo img,
+.category-card img,
+.slot-preview img,
+.detail-image,
+.look-items img,
+.related-list img,
+.cart-item img {
+  object-fit: contain;
+  object-position: center;
+  mix-blend-mode: multiply;
+}
+.product-photo img {
+  padding: 38px 6% 32px;
+}
+.category-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.category-card img {
+  height: 0;
+  min-height: 0;
+  flex: 1;
+  padding: 7% 9% 0;
+}
+.category-card:after {
+  display: none;
+}
+.category-card > div {
+  position: static;
+  text-align: center;
+  color: var(--ink);
+  padding: 14px 6px 20px;
+}
+.category-card span {
+  color: #695a70;
+}
+.slot-preview {
+  grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+}
+.slot-preview img {
+  min-width: 0;
+  min-height: 0;
+  padding: 12px 10px 41px;
+}
+.slot-price {
+  bottom: 5px;
+}
+.look-photo {
+  background: #f3eef5;
+}
+.look-photo img {
+  object-fit: contain;
+  padding-bottom: 38px;
+}
+.look-photo:hover img {
+  transform: none;
+}
+.look-photo span {
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.detail-image {
+  height: min(65vh, 520px);
+  padding: 6%;
+  min-height: 0;
+}
+.detail-image-wrap {
+  display: grid;
+  place-items: center;
+}
+@media (max-width: 760px) {
+  .category-card span {
+    display: none;
+  }
+  .category-card h3 {
+    font-size: 25px;
+  }
+  .type-links {
+    gap: 6px;
+  }
+  .type-links a {
+    font-size: 12px;
+    padding: 9px 12px;
+  }
+  .detail-image {
+    height: min(40vh, 320px);
+  }
+  .header-actions .icon-button,
+  .bag-button {
+    gap: 2px;
+  }
+  .mini-count,
+  .bag-button #cart-count {
+    min-width: 20px;
+    height: 20px;
+    font-size: 11px;
+    padding: 0 4px;
+  }
+}
+@media (max-width: 400px) {
+  .header {
+    padding-inline: 3%;
+    gap: 5px;
+  }
+  .brand {
+    font-size: 22px;
+  }
+  .header-actions {
+    gap: 3px;
+  }
+  .header-actions svg {
+    width: 19px;
+  }
+  .garment-filter select {
+    min-width: 0;
+  }
+}
