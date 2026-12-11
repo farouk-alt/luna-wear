@@ -143,20 +143,32 @@
   const zoomButton = document.querySelector("#shoe-view");
   zoomButton.onclick = () => {
     shoeZoom = !shoeZoom;
-    // Increase the horizontal resolution so fine straps remain clear.
-    w = canvas.width = shoeZoom ? 1000 : 480;
-    frame = ctx.createImageData(w, h);
-    depth = new Float32Array(w * h);
     zoomButton.textContent = shoeZoom ? "Full look" : "Shoes";
     zoomButton.setAttribute("aria-pressed", String(shoeZoom));
     zoomButton.setAttribute(
       "aria-label",
       shoeZoom ? "Show full look" : "Zoom in on shoes",
     );
-    if (shoeZoom) angle = -0.75;
+    if (shoeZoom) angle = -0.72;
     else angle = -0.12;
     refresh();
   };
+  // On tall screens extend the view up the legs instead of leaving a gap.
+  function fitCamera() {
+    const width = shoeZoom ? 1000 : 480;
+    const ratio = canvas.clientWidth
+      ? canvas.clientHeight / canvas.clientWidth
+      : 1.2;
+    const height = shoeZoom
+      ? Math.min(2100, Math.max(1200, Math.ceil(width * ratio)))
+      : 1200;
+    if (width === w && height === h) return;
+    w = canvas.width = width;
+    h = canvas.height = height;
+    frame = ctx.createImageData(w, h);
+    depth = new Float32Array(w * h);
+  }
+  if (window.ResizeObserver) new ResizeObserver(refresh).observe(canvas);
 
   // A depth buffer lets the front sleeve hide the torso when viewed sideways.
   function triangle(a, b, c, color) {
@@ -192,16 +204,18 @@
             )
           : color;
         const i = index * 4;
-        frame.data[i] = (paint >> 16) * light;
-        frame.data[i + 1] = ((paint >> 8) & 255) * light;
-        frame.data[i + 2] = (paint & 255) * light;
+        const shine =
+          a[7] === undefined ? 0 : a[7] + u * (b[7] - a[7]) + v * (c[7] - a[7]);
+        frame.data[i] = (paint >> 16) * light + shine;
+        frame.data[i + 1] = ((paint >> 8) & 255) * light + shine;
+        frame.data[i + 2] = (paint & 255) * light + shine;
         frame.data[i + 3] = 255;
       }
     }
   }
   // Ring format: height from top, half-width, depth radius, center X and Z.
   function shape(color, rows, gap = 0, pleats = 0, sleeve = false) {
-    if (shoeZoom && rows.every((row) => row[0] < 400)) return;
+    if (shoeZoom && rows.every((row) => row[0] < 245)) return;
     surface = fabricFor(color);
     if (surface && sleeve) {
       surface.sleeve = true;
@@ -246,12 +260,16 @@
   }
   // The shoe camera looks down slightly to show the instep and toe box.
   function project(x, y, z, light) {
+    // Offset the stance from the knees down so both feet remain legible in profile.
+    z += Math.sign(x) * Math.min(1, Math.max(0, (y - 395) / 125)) * 7;
     const across = x * cos(angle) + z * sin(angle);
     const forward = z * cos(angle) - x * sin(angle);
-    const scale = shoeZoom ? 7 : h / 600;
+    const scale = shoeZoom ? 6.3 : h / 600;
     return [
       w / 2 + across * scale,
-      shoeZoom ? (y - 440 + forward * 0.42) * scale : y * scale,
+      shoeZoom
+        ? (y - 423 + forward * 0.42) * scale + (h - 1200) * 0.86
+        : y * scale,
       forward,
       light,
       x,
@@ -272,7 +290,7 @@
     const open = [49, 50, 59, 60].includes(id);
     const trainer = !id || id === 51 || id === 52;
     const boot = id === 53 || id === 54;
-    const high = id === 54 || id === 57;
+    const high = id === 54;
     const foam = id === 59,
       wedge = id === 58;
     const gold = 0xf2c57d;
@@ -286,7 +304,7 @@
         : trainer
           ? 572
           : 576;
-    const tilt = 0.105;
+    const tilt = id === 57 ? 0.04 : 0.105;
     const world = (x, y, z) => [
       center + side * (x * cos(tilt) + z * sin(tilt)),
       y,
@@ -330,7 +348,17 @@
               Math.sign(facing)) /
             length;
           const light = 0.77 + 0.34 * diffuse;
-          row.push(project(...p, light));
+          const vertex = project(...p, light);
+          if (id === 57 && color === leather) {
+            const shine =
+              ((-0.33 * (nx * cos(angle) + nz * sin(angle)) -
+                0.51 * ny +
+                0.794 * (nz * cos(angle) - nx * sin(angle))) *
+                Math.sign(facing)) /
+              length;
+            vertex[7] = Math.pow(Math.max(0, shine), 28) * 117;
+          }
+          row.push(vertex);
           if (i && last) {
             triangle(last[i - 1], last[i], row[i], color);
             triangle(last[i - 1], row[i - 1], row[i], color);
@@ -363,6 +391,102 @@
         [y + height + 0.4, r - 0.4, d - 0.4, center],
       ]);
     }
+    // The pump uses one shared curved profile for the red upper, lining
+    // and outsole. Heights are measured down from the top of the canvas.
+    if (id === 57) {
+      // depth, half-width, sole height, opening, instep, sideways shift
+      const profile = [
+        [-14, 0, 547, 535, 535, 0],
+        [-13, 4.2, 548, 532, 532, 0],
+        [-10, 8.3, 549, 531, 531, 0],
+        [-6, 10, 550, 532, 531, 0],
+        [0, 10.7, 551, 538, 529, 0],
+        [5, 10.6, 553, 544, 531, 0],
+        [10, 10.5, 558, 551, 537, 0],
+        [15, 11, 565, 558, 546, 0],
+        [20, 12, 571, 563, 553, 0],
+        [25, 13.4, 576, 565, 559, 0],
+        [30, 13.8, 578, 565, 564, -0.3],
+        [34, 12.4, 578, 565, 566, -0.8],
+        [39, 9.3, 577.5, 567, 569, -1.4],
+        [44, 5.6, 577, 569, 572, -2.2],
+        [49, 2.2, 576, 572, 574, -2.9],
+        [51, 0.1, 575, 574, 575, -3.2],
+      ];
+      // Smoothly interpolate between neighboring cross sections.
+      function section(j, field) {
+        const i = Math.min(profile.length - 2, Math.floor(j / 4)),
+          t = j / 4 - i;
+        const read = (k) =>
+          profile[Math.max(0, Math.min(k, profile.length - 1))][field];
+        const a = read(i),
+          b = read(i + 1),
+          m = (b - read(i - 1)) / 2,
+          n = (read(i + 2) - a) / 2;
+        return (
+          a +
+          t * (m + t * (3 * (b - a) - 2 * m - n + t * (2 * (a - b) + m + n)))
+        );
+      }
+      const count = (profile.length - 1) * 4;
+      const sections = Array.from({ length: count + 1 }, (_, j) =>
+        profile[0].map((_, k) => section(j, k)),
+      );
+      loft(
+        0x391f27,
+        sections.map(([z, r, y, , , x]) => [z, r * 0.98, y - 0.4, y + 1.9, x]),
+        0.4,
+      );
+      loft(
+        leather,
+        sections.map(([z, r, y, upper, , x]) => [z, r, upper, y + 0.35, x]),
+        0.64,
+      );
+      // The ankle narrows into the opening. The instep stops inside the toe box.
+      loft(
+        skin,
+        sections
+          .slice(7, 43)
+          .map(([z, r, y, edge, top, x]) => [
+            z,
+            r *
+              0.84 *
+              (z > 20
+                ? Math.max(
+                    0.1,
+                    Math.sqrt(Math.max(0, 1 - ((z - 20) / 10) ** 2)),
+                  )
+                : 1),
+            Math.min(y - 2, top),
+            y - 1.6,
+            x,
+          ]),
+        0.88,
+      );
+      shape(skin, [
+        [510, 9, 11, center],
+        [520, 8.2, 9.5, center],
+        [530, 8.3, 9, center],
+        [538, 8.7, 9.3, center, 1],
+        [545, 8.8, 9, center, 2],
+      ]);
+      // Flared heel seat tapering to a narrow rubber tip.
+      shape(leather, [
+        [546, 7.5, 7.5, center, -5],
+        [551, 8, 7.4, center, -5.2],
+        [553, 5.6, 5.2, center, -6.3],
+        [556, 3.4, 3.2, center, -7.5],
+        [561, 2.2, 2.2, center, -8.1],
+        [572, 1.45, 1.5, center, -8.5],
+        [578.5, 1.45, 1.5, center, -8.5],
+      ]);
+      shape(0x34212a, [
+        [578, 1.55, 1.6, center, -8.5],
+        [580, 1.6, 1.65, center, -8.5],
+      ]);
+      return;
+    }
+
     const outline = [
       [-15, 0, 0],
       [-14.7, 2.8, 0],
@@ -384,7 +508,7 @@
     if (high)
       outline.splice(
         9,
-        5,
+        7,
         [35, 13, -1],
         [40, 9, -2],
         [44, 5, -3],
@@ -445,7 +569,7 @@
       0.55,
     );
     if (high) {
-      const r = id === 57 ? 2 : 8;
+      const r = 8;
       shape(leather, [
         [553, 10, 10, center, -4],
         [558, r + 1, r + 1, center, -6],
@@ -485,9 +609,11 @@
       [15, 10.8, bed - 17, bed - 1.5, 1],
       [22, 13, bed - 13, bed, 0.5],
       [27, 13.4, bed - 10, bed],
-      [31, 12.5, bed - 8, bed - 0.2, -1],
-      [33, 9, bed - 6, bed - 1, -3],
-      [34, 1, bed - 4, bed - 3, -5],
+      [31, 12.9, bed - 8.5, bed - 0.2, -0.4],
+      [33, 11.7, bed - 7.2, bed - 0.5, -1.55],
+      [35, 9, bed - 6.1, bed - 0.8, -4],
+      [36.5, 5, bed - 5.5, bed - 1.2, -7],
+      [37, 0.1, bed - 4, bed - 3, -8],
     ];
     // A curved band goes up and over the foot, with its ends set into the sole.
     function band(color, z, width, slant = 0) {
@@ -504,7 +630,7 @@
           right = footProfile[index];
         const mix = (depth - left[0]) / (right[0] - left[0]);
         const at = (k) => (left[k] || 0) * (1 - mix) + (right[k] || 0) * mix;
-        const margin = 1.05 + edge + (slant > 2 ? 0.65 : 0);
+        const margin = 0.85 + edge + (slant > 2 ? 0.48 : 0);
         const t = Math.sin(Math.max(-PI / 2, Math.min(PI / 2, a * 1.25)));
         const arc = Math.sign(t) * Math.abs(t) ** 0.8;
         const height = Math.max(0, cos(a * 1.25)) ** 0.8;
@@ -519,11 +645,11 @@
       loft(skin, footProfile);
       // Inner big toe first. Each toe tapers and has its own nail and knuckle.
       const toes = [
-        [-9.2, 3.59, 42.8, 6.7],
-        [-2.65, 2.65, 42, 5.95],
-        [2.55, 2.26, 40.4, 5.5],
-        [7, 1.92, 38.3, 5.15],
-        [10.8, 1.69, 35.6, 4.65],
+        [-9.15, 3.68, 42.6, 6.25],
+        [-2.65, 2.72, 41.6, 5.6],
+        [2.55, 2.36, 39.8, 5.1],
+        [7, 2.02, 37.8, 4.85],
+        [10.8, 1.74, 35.6, 4.5],
       ];
       for (const [x, r, end, height] of toes) {
         const start = 27 - Math.max(0, x) * 0.18;
@@ -543,22 +669,26 @@
         detail(
           [0xffdfd5, 0xe7a48e, 0xc18a78][tone],
           x,
-          bed - height + 0.34,
+          bed - height + 0.42,
           end - 2.8,
-          r * 0.66,
+          r * 0.62,
           0.53,
           r * 0.65,
         );
       }
       if (id === 49) {
-        band(leather, 26, 4.5, 1.6);
-        band(leather, 16, 3.5, -6);
-        band(leather, 16, 3.5, 6);
+        band(leather, 28, 5.7, 1);
+        band(leather, 17, 4, -7);
+        band(leather, 17, 4, 7);
         cuff(leather, bed - 29, 10, 11.6, 4);
         for (const s of [-1, 1])
           detail(leather, s * 9.6, bed - 14, -4, 1.55, 14.7, 2.6);
-        detail(gold, 10, bed - 27, 3, 1.2, 3.1, 3.8);
-        detail(0x91522d, 10.9, bed - 27, 3, 0.7, 1.8, 2.6);
+        // Rectangular buckle with a visible leather center.
+        for (const sign of [-1, 1]) {
+          detail(gold, 10.2, bed - 27 + sign * 2.6, 2, 0.75, 0.6, 4.5);
+          detail(gold, 10.2, bed - 27, 2 + sign * 3.8, 0.75, 3.1, 0.68);
+        }
+        detail(gold, 10.55, bed - 27, 3.6, 0.62, 0.55, 2.3);
       } else if (id === 50) {
         for (const z of [12, 24]) {
           band(leather, z, 9, 1);
@@ -585,7 +715,7 @@
       return;
     }
     // Closed uppers follow the raised heel and narrow toward the toe.
-    const point = id === 57 || id === 54;
+    const point = id === 54;
     const upper = [
       [-14, 0, 9],
       [-13, 5, trainer ? 23 : 14],
@@ -664,7 +794,7 @@
 
   // Project a soft contact shadow onto the floor under each rotating sole.
   function groundShadow(side) {
-    const scale = shoeZoom ? 7 : h / 600;
+    const scale = shoeZoom ? 6.3 : h / 600;
     const [cx, cy] = project(side * 32.5, 580, 14, 1);
     const turn = angle + side * 0.105;
     const radius = shoeZoom ? 40 : 20 + 17 * Math.abs(sin(turn));
@@ -699,6 +829,7 @@
   }
   function draw() {
     pending = false;
+    fitCamera();
     depth.fill(-Infinity);
     frame.data.fill(0);
     groundShadow(-1);
@@ -780,6 +911,14 @@
             [505, hem - 3, hem - 1, foot],
             [542, hem, hem, foot],
           );
+        if (selection.shoes === 57 && !shorts) {
+          rows.splice(
+            -2,
+            2,
+            [490, wide ? 24 : 15, wide ? 23 : 16, foot],
+            [521, wide ? 25 : 16, wide ? 24 : 17, foot],
+          );
+        }
         if (selection.shoes === 54 && !shorts)
           rows.splice(-2, 2, [404, 17, 17, foot]);
         shape(pants, rows);

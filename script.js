@@ -305,7 +305,7 @@
       ...products.filter((x) => x.category !== p.category),
     ].slice(0, 3);
     $("#product-details").innerHTML =
-      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your ${footwear ? "EU shoe " : ""}size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div><div class="product-facts">${
+      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your ${footwear ? "EU shoe " : ""}size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div>${footwear ? `<a class="text-link" href="lookbook.html?shoes=${p.id}#studio">Preview this pair in 3D ↗</a>` : ""}<div class="product-facts">${
         footwear
           ? "<details><summary>Size guide · EU 36–41</summary><p>Choose your usual European shoe size. Sizes are illustrative for this school project.</p></details>"
           : `<details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
@@ -456,6 +456,13 @@
     renderBuilder();
     const initialLook = new URLSearchParams(location.search).get("look");
     loadLook(initialLook || "city-stroll");
+    // Product links can open a specific pair in the studio.
+    const pair = product(new URLSearchParams(location.search).get("shoes"));
+    if (pair?.category === "Footwear") {
+      outfit.shoes = { id: pair.id, size: "" };
+      renderBuilder();
+      $("#shoe-view").click();
+    }
     $("#outfit-builder").addEventListener("change", (event) => {
       const key = event.target.dataset.outfitProduct;
       const sizeKey = event.target.dataset.outfitSize;
