@@ -25,6 +25,135 @@
     0xfafafa, 0xbd99eb, 0x9aaf90, 0x293353, 0xf4a3b4, 0x644338, 0x232e4d,
     0xf1b8bc, 0xffefcf, 0xc19be8,
   ];
+  // Read the same local image used by the shop. Each row records the
+  // first and last fabric pixel, leaving out the white studio background.
+  const fabrics = new Map();
+  function loadFabric(id) {
+    if (!id || id > 48 || fabrics.has(id) || !window.Image) return;
+    fabrics.set(id, null);
+    const image = new Image();
+    image.onload = () => {
+      const sample = document.createElement("canvas");
+      sample.width = sample.height = 256;
+      const brush = sample.getContext("2d");
+      brush.drawImage(image, 0, 0, 256, 256);
+      try {
+        const pixels = brush.getImageData(0, 0, 256, 256).data;
+        const rows = [];
+        for (let y = 0; y < 256; y++) {
+          let first = 256,
+            last = 0;
+          for (let x = 0; x < 256; x++) {
+            const i = 4 * (256 * y + x);
+            if (Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) < 238) {
+              first = Math.min(x, first);
+              last = x;
+            }
+          }
+          if (last - first > 15) rows.push({ y, first, last });
+        }
+        if (rows.length > 30) fabrics.set(id, { pixels, rows });
+        refresh();
+      } catch {
+        // Some browsers restrict pixel access when opened from a file.
+        // The color and shape model still works without fabric sampling.
+      }
+    };
+    image.src = window.LunaData.products.find((p) => p.id === id).image;
+  }
+  let surface = null;
+  function fabricFor(color) {
+    for (const key of ["top", "layer", "bottom"]) {
+      const id = selection[key];
+      if (!id || colors[id] !== color || !fabrics.get(id)) continue;
+      const hem = {
+        1: 250,
+        9: 253,
+        10: 233,
+        11: 337,
+        12: 222,
+        23: 290,
+        24: 442,
+        33: 321,
+        34: 321,
+        37: 484,
+        38: 371,
+        39: 337,
+        40: 306,
+        45: 290,
+        46: 442,
+      };
+      const start = key === "bottom" ? 225 : 122;
+      const end =
+        hem[id] || (key === "bottom" ? 542 : key === "layer" ? 253 : 235);
+      return { ...fabrics.get(id), id, key, start, end };
+    }
+    return null;
+  }
+  // Map a model point to its position across the garment. Prints face forward.
+  function fabricPixel(x, y, z, base) {
+    const { pixels, rows, id, key, start, end } = surface;
+    let height = (y - start) / (end - start);
+    if (height < 0 || height > 1) return base;
+    if (surface.sleeve)
+      height =
+        0.15 + height * (end < 200 ? 0.21 : [24, 46].includes(id) ? 0.43 : 0.8);
+    else if (id === 10 || id === 12 || id === 9) height *= 0.88;
+    const line = rows[Math.floor(height * (rows.length - 1))];
+    let fraction;
+    if (surface.sleeve) {
+      fraction =
+        Math.sign(x) *
+        (0.86 + 0.09 * Math.sin((Math.abs(x) - 52 - height * 20) * 0.09));
+    } else if (key === "bottom") {
+      const skirt = [11, 37, 38, 39].includes(id);
+      const radius = skirt ? 38 + height * 25 : 44 + height * 12;
+      fraction = x / radius;
+    } else if (key === "layer") {
+      fraction =
+        id === 1
+          ? x / 90
+          : Math.sign(x) * Math.max(0.025, (Math.abs(x) - 23) / 55);
+    } else {
+      const width = [17, 28].includes(id) ? 41 : height < 0.48 ? 68 : 51;
+      fraction = x / width;
+    }
+    // Rear surfaces use fabric from the side so front prints never repeat.
+    if (z < 0 && !surface.sleeve) fraction = 0.58 + 0.035 * cos(x * 0.18);
+    const pos = Math.round(
+      line.first +
+        (line.last - line.first) *
+          (0.5 + 0.47 * Math.max(-1, Math.min(1, fraction))),
+    );
+    let i = (256 * line.y + pos) * 4;
+    // Ignore white space between the cuff and the hem.
+    if (
+      Math.min(pixels[i], pixels[i + 1], pixels[i + 2]) > 243 &&
+      (key === "layer" || surface.sleeve)
+    ) {
+      i = (256 * line.y + (x < 0 ? line.first + 5 : line.last - 5)) * 4;
+    }
+    const r = pixels[i],
+      g = pixels[i + 1],
+      b = pixels[i + 2];
+    if (Math.min(r, g, b) > 244) return base;
+    return (r << 16) | (g << 8) | b;
+  }
+  let shoeZoom = false;
+  const zoomButton = document.querySelector("#shoe-view");
+  zoomButton.onclick = () => {
+    shoeZoom = !shoeZoom;
+    zoomButton.textContent = shoeZoom ? "Full look" : "Shoes";
+    zoomButton.setAttribute("aria-pressed", String(shoeZoom));
+    zoomButton.setAttribute(
+      "aria-label",
+      shoeZoom ? "Show full look" : "Zoom in on shoes",
+    );
+    if (shoeZoom) angle = -0.75;
+    else angle = -0.12;
+    refresh();
+  };
+
   // A depth buffer lets the front sleeve hide the torso when viewed sideways.
   function triangle(a, b, c, color) {
     const x1 = b[0] - a[0],
@@ -50,16 +179,30 @@
         if (depth[index] >= z) continue;
         depth[index] = z;
         const light = a[3] + u * (b[3] - a[3]) + v * (c[3] - a[3]);
+        const paint = surface
+          ? fabricPixel(
+              a[4] + u * (b[4] - a[4]) + v * (c[4] - a[4]),
+              a[5] + u * (b[5] - a[5]) + v * (c[5] - a[5]),
+              a[6] + u * (b[6] - a[6]) + v * (c[6] - a[6]),
+              color,
+            )
+          : color;
         const i = index * 4;
-        frame.data[i] = (color >> 16) * light;
-        frame.data[i + 1] = ((color >> 8) & 255) * light;
-        frame.data[i + 2] = (color & 255) * light;
+        frame.data[i] = (paint >> 16) * light;
+        frame.data[i + 1] = ((paint >> 8) & 255) * light;
+        frame.data[i + 2] = (paint & 255) * light;
         frame.data[i + 3] = 255;
       }
     }
   }
   // Ring format: height from top, half-width, depth radius, center X and Z.
-  function shape(color, rows, gap = 0, pleats = 0) {
+  function shape(color, rows, gap = 0, pleats = 0, sleeve = false) {
+    surface = fabricFor(color);
+    if (surface && sleeve) {
+      surface.sleeve = true;
+      surface.start = rows[0][0];
+      surface.end = rows[rows.length - 1][0];
+    }
     const steps = pleats ? 96 : 32;
     let previous;
     rows.forEach(([y, rx, rz, cx = 0, cz = 0], j) => {
@@ -78,11 +221,16 @@
           0.76 +
           0.32 * ((-0.55 * nx + 0.8 * nz) * cos(slope) + 0.63 * sin(slope)) +
           0.08 * fold;
+        const across = x * cos(angle) + z * sin(angle),
+          forward = z * cos(angle) - x * sin(angle);
         const p = [
-          w / 2 + ((x * cos(angle) + z * sin(angle)) * h) / 600,
-          (y * h) / 600,
-          z * cos(angle) - x * sin(angle),
+          w / 2 + across * (shoeZoom ? 3.65 : h / 600),
+          shoeZoom ? (y - 285 + forward * 0.24) * 3.65 : (y * h) / 600,
+          forward,
           light,
+          x,
+          y,
+          z,
         ];
         ring.push(p);
         if (i && previous) {
@@ -101,6 +249,140 @@
     }
     shape(color, rows);
   }
+  // Shoes are built around the same ankle as the leg. Heights and trims
+  // are specific to the pair, including open toes, laces and heels.
+  function footwear(x, side, skin, id) {
+    const leather =
+      [
+        0xb9753c, 0x252428, 0xf9f7f5, 0xe5a4ab, 0x211e21, 0xb16d34, 0x62212c,
+        0xf7c4bc, 0xc4122a, 0xffedce, 0xcfaae9, 0xae5e2d,
+      ][id - 49] || 0xfff8ed;
+    const sandal = [49, 50, 59, 60].includes(id),
+      boot = id === 53 || id === 54;
+    const heel = id === 54 || id === 57;
+    const sole =
+      id === 58
+        ? 0xdcb47c
+        : id === 51
+          ? 0xffffff
+          : id === 52
+            ? 0xc28a5e
+            : id === 59
+              ? leather
+              : id === 50
+                ? 0xa47748
+                : sandal
+                  ? 0x99552e
+                  : 0x392a28;
+    const base = heel ? 571 : id === 58 ? 565 : 572;
+    if (!id) {
+      shape(leather, [
+        [536, 11, 13, x],
+        [551, 14, 19, x, 5],
+        [562, 16, 29, x, 13],
+        [572, 17, 31, x, 14],
+      ]);
+      shape(0xe0d5e8, [
+        [570, 17, 31, x, 14],
+        [579, 17, 31, x, 14],
+      ]);
+      return;
+    }
+    if (boot) {
+      const y = id === 54 ? 401 : 496;
+      shape(leather, [
+        [y, 21, 23, x],
+        [y + 4, 21, 23, x],
+        [521, 15, 17, x],
+        [551, 15, 19, x, 3],
+      ]);
+    }
+    if (!boot)
+      shape(skin, [
+        [532, 9, 10, x],
+        [548, 10, 13, x, 2],
+        [558, 12, 20, x, 6],
+        [base, 14, 28, x, 13],
+      ]);
+    if (heel) {
+      const r = id === 57 ? 3 : 9;
+      shape(leather, [
+        [545, 13, 13, x, -4],
+        [555, r, r, x, -7],
+        [579, r, r, x, -7],
+      ]);
+      shape(leather, [
+        [541, 13, 16, x],
+        [552, 15, 23, x, 7],
+        [564, 15, 19, x, 21],
+        [575, 12, 13, x, 32],
+      ]);
+      oval(sole, x, 575, 32, 13, 3, 14);
+      return;
+    }
+    shape(sole, [
+      [base - 1, 17, 31, x, 14],
+      [578, 17, 31, x, 14],
+      [580, 16, 30, x, 14],
+    ]);
+    if (sandal) {
+      oval(skin, x, 566, 24, 14, 7, 19);
+      for (let toe = 0; toe < 5; toe++)
+        oval(skin, x + side * (toe * 5 - 10), 567, 39 - toe, 3.1, 4, 5);
+      if (id === 60) {
+        for (const s of [-1, 1])
+          shape(leather, [
+            [553, 2, 3, x + s * 12, 12],
+            [560, 3, 4, x + s * 7, 24],
+            [565, 2, 3, x, 36],
+            [572, 2, 2, x, 36],
+          ]);
+      } else {
+        const thick = id === 59 ? 10 : id === 50 ? 6 : 3;
+        for (const z of id === 59 ? [22] : [12, 29]) {
+          shape(leather, [
+            [z < 20 ? 546 : 555, 4, thick, x, z],
+            [z < 20 ? 549 : 558, 12, thick, x, z],
+            [565, 16, thick, x, z],
+            [573, 16, thick, x, z],
+          ]);
+          if (id === 50)
+            oval(0xefc477, x + side * 10, z < 20 ? 549 : 558, z, 4, 2, 6);
+        }
+        if (id === 49)
+          shape(leather, [
+            [539, 11, 13, x],
+            [545, 11, 13, x],
+          ]);
+      }
+    } else {
+      const sneaker = id === 51 || id === 52;
+      shape(leather, [
+        [boot ? 538 : sneaker ? 539 : 553, 13, 16, x, 2],
+        [555, 15, 23, x, 8],
+        [base - 8, 16, 29, x, 13],
+        [base, 17, 31, x, 14],
+      ]);
+      if (sneaker) {
+        for (let j = 0; j < 4; j++)
+          oval(0xfff8e7, x, 546 + j * 4, 24 + j * 5, 10, 1.4, 2);
+        for (const s of [-1, 1])
+          shape(id === 51 ? 0xb5a0d9 : 0xffe6ca, [
+            [546, 2, 4, x + s * 13, 0],
+            [570, 2, 4, x + s * 16, 16],
+          ]);
+      }
+      if (id === 55) oval(0x4d1322, x, 555, 25, 14, 4, 6);
+      if (id === 56)
+        for (const s of [-1, 1]) oval(0xe39593, x + s * 5, 558, 35, 6, 3, 3);
+      if (id === 58)
+        shape(leather, [
+          [533, 11, 14, x],
+          [539, 11, 14, x],
+        ]);
+    }
+  }
+
   function draw() {
     pending = false;
     depth.fill(-Infinity);
@@ -167,7 +449,8 @@
         ]);
       if (!skirt) {
         const wide = [5, 6, 19, 35, 36].includes(bottom);
-        const hem = wide ? 28 : bottom === 20 ? 32 : 17;
+        const hem =
+          selection.shoes === 54 ? 11 : wide ? 28 : bottom === 20 ? 32 : 17;
         const rows = [
           [241, 17, 15, x],
           [261, 22, 25, x],
@@ -181,6 +464,8 @@
             [505, hem - 3, hem - 1, foot],
             [542, hem, hem, foot],
           );
+        if (selection.shoes === 54 && !shorts)
+          rows.splice(-2, 2, [404, 17, 17, foot]);
         shape(pants, rows);
         if ([35, 36].includes(bottom))
           shape(pants, [
@@ -189,23 +474,13 @@
             [344, 6, 15, side * 44],
             [346, 3, 10, side * 44],
           ]);
-        if (bottom === 5)
+        if (bottom === 5 && !fabrics.get(bottom))
           shape(side === 1 ? 0x516d95 : 0x93aec7, [
             [336, 24, 26, x],
             [378, 23, 24, x],
           ]);
       }
-      shape(shoe, [
-        [536, 11, 13, foot],
-        [551, 14, 19, foot, 5],
-        [562, 16, 29, foot, 13],
-        [572, 17, 31, foot, 14],
-      ]);
-      shape(0xe0d5e8, [
-        [570, 17, 31, foot, 14],
-        [577, 17, 31, foot, 14],
-        [579, 15, 28, foot, 14],
-      ]);
+      footwear(foot, side, skin, selection.shoes);
       const arm = side * 54,
         wrist = side * 71;
       shape(skin, [
@@ -245,7 +520,7 @@
             [175, puff ? 20 : 17, 19, side * 58],
             [181, puff ? 13 : 17, 16, side * 58],
           );
-        shape(fabric, sleeve);
+        shape(fabric, sleeve, 0, 0, true);
       }
     }
     if (skirt)
@@ -289,8 +564,27 @@
     ];
     if (hoodie || [41, 42, 15, 16].includes(top))
       body.splice(4, 3, [204, 44, 32], [232, 46, 34], [241, 40, 31]);
+    if (sleeveless) {
+      shape(skin, body.slice(0, 4));
+      for (const side of [-1, 1])
+        shape(shirt, [
+          [127, 2, 12, side * 26, 11],
+          [148, 2, 16, side * 25, 12],
+          [160, 3, 15, side * 25, 13],
+        ]);
+      body.splice(0, 3, [149, 39, 29]);
+    }
     shape(shirt, body);
-    if (hoodie) oval(shirt, 0, 139, -24, 40, 37, 24);
+    if (hoodie) {
+      oval(shirt, 0, 139, -24, 40, 37, 24);
+      if (!layer)
+        for (const side of [-1, 1])
+          shape(shirt, [
+            [122, 8, 14, side * 17, 6],
+            [133, 13, 13, side * 16, 17],
+            [146, 5, 7, side * 6, 25],
+          ]);
+    }
     if ([25, 26, 27, 14, 47].includes(top)) {
       for (const side of [-1, 1])
         shape(shirt, [
@@ -301,7 +595,7 @@
       for (let y = 151; y < 225; y += 17)
         oval(shoe, 0, y, y < 185 ? 30 : 26, 2, 2, 2);
     }
-    if (top === 17)
+    if (top === 17 && !fabrics.get(top))
       for (let i = 1; i < body.length - 1; i++) {
         const [y, r, d] = body[i];
         shape(shoe, [
@@ -309,7 +603,7 @@
           [y + 6, r + 1, d + 1],
         ]);
       }
-    if (top === 2) {
+    if (top === 2 && !fabrics.get(top)) {
       shape(
         shirt,
         [
@@ -321,7 +615,7 @@
         1,
       );
     }
-    if (top === 26) {
+    if (top === 26 && !fabrics.get(top)) {
       for (let stripe = -3; stripe <= 3; stripe++) {
         shape(
           0xffd7de,
@@ -337,8 +631,8 @@
         );
       }
     }
-    if (top === 4) oval(0xe8dbc7, 0, 166, 31, 15, 15, 2);
-    if (top === 13) {
+    if (top === 4 && !fabrics.get(top)) oval(0xe8dbc7, 0, 166, 31, 15, 15, 2);
+    if (top === 13 && !fabrics.get(top)) {
       for (let i = 0; i < 6; i++)
         oval(
           0xeb779f,
@@ -361,13 +655,21 @@
           [207, 89, 43],
           [250, 92, 45],
         ],
-        0.18,
+        0,
         1.2,
       );
     else if (layer) {
       const trench = [24, 46].includes(layer),
         blazer = [23, 45].includes(layer);
-      const end = trench ? 442 : blazer ? 290 : layer === 12 ? 222 : 253;
+      const end = trench
+        ? 442
+        : blazer
+          ? 290
+          : layer === 12
+            ? 222
+            : layer === 10
+              ? 233
+              : 253;
       const rows = [
         [121, 20, 20],
         [133, 52, 29],
@@ -378,7 +680,7 @@
       if (trench) rows.splice(4, 1, [251, 55, 40], [end, 78, 52]);
       shape(coat, rows, 0.48);
       for (const side of [-1, 1]) {
-        if (layer === 10) {
+        if (layer === 10 && !fabrics.get(layer)) {
           shape(0x7796b9, [
             [175, 12, 3, side * 35, 28],
             [180, 12, 4, side * 35, 28],
@@ -419,11 +721,14 @@
     }
   }
   window.previewOutfit = (outfit) => {
+    if (shoeZoom && !outfit.shoes?.id && selection.shoes) zoomButton.onclick();
     selection = {
       top: outfit.top.id,
       bottom: outfit.bottom.id,
       layer: outfit.layer.id,
+      shoes: outfit.shoes?.id,
     };
+    Object.values(selection).forEach(loadFabric);
     canvas.setAttribute(
       "aria-label",
       "3D styling preview: " +

@@ -21,7 +21,7 @@ Visit `http://127.0.0.1:4173`. Press Ctrl+C in that terminal to stop the preview
 | Page            | What it contains                                                                                                                                            |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Home            | Editorial cover, four illustrated category tiles, six new arrivals, featured outfits and a brand introduction.                                             |
-| Shop            | 48 products across 20 garment types, grouped into tops, bottoms, dresses and layers. Search, category filters, new arrivals, favorites, maximum price and price/name sorting. |
+| Shop            | 60 products across 29 types, grouped into tops, bottoms, dresses, layers and footwear. Search, category filters, new arrivals, favorites, maximum price and price/name sorting. |
 | Lookbook        | Six curated outfits and an interactive Build an Outfit styling board.                                                                                       |
 | About & Contact | Fictional brand story, six FAQ accordions and a simulated contact form.                                                                                     |
 
@@ -38,7 +38,7 @@ All prices are in Moroccan dirhams (MAD). Each product has an AI-generated garme
 
 The studio approximates colors and silhouettes. Neutral basics fill empty slots. Size choices only affect the bag. The confirmation popup shows added pieces and the total for the entire bag.
 
-The outfit builder requires a top and bottoms. A layer is optional. Every selected piece needs a size. Replacing a piece clears its size selection. Before adding an outfit, JavaScript checks the entire selection: if any line would exceed the quantity limit, **nothing is added**.
+The outfit builder requires a top and bottoms. Layers and footwear are optional. Choose EU sizes 36–41 for shoes. Every selected piece needs a size. Replacing a piece clears its size selection. Before adding an outfit, JavaScript checks the entire selection: if any line would exceed the quantity limit, **nothing is added**.
 
 ## Project files
 
@@ -52,7 +52,7 @@ The outfit builder requires a top and bottoms. A layer is optional. Every select
 - `PRESENTATION.md`: a simple explanation, oral presentation and live demo sequence.
 - `.qa/`: optional development tests, preview helpers and validation notes; not required for hosting.
 
-The JavaScript checks which elements exist before setting up page-specific features. Product IDs connect the catalog, saved favorites, bag entries and lookbook outfits. Existing IDs 1–12 remain intact; the expanded catalog adds IDs 13–48.
+The JavaScript checks which elements exist before setting up page-specific features. Product IDs connect the catalog, saved favorites, bag entries and lookbook outfits. Existing IDs 1–12 remain intact; the expanded catalog adds IDs 13–60.
 
 ## Privacy and accessibility
 

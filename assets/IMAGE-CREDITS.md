@@ -46,3 +46,6 @@ The additional photographs below were downloaded at 800px width and JPEG quality
 These individual garment images were generated with OpenAI ImageGen for this educational project. They illustrate fictional products. The original fashion photographs above provide editorial inspiration.
 
 piece-1.png, piece-2.png, piece-3.png, piece-4.png, piece-5.png, piece-6.png, piece-7.png, piece-8.png, piece-9.png, piece-10.png, piece-11.png, piece-12.png, piece-13.png, piece-14.png, piece-15.png, piece-16.png, piece-17.png, piece-18.png, piece-19.png, piece-20.png, piece-21.png, piece-22.png, piece-23.png, piece-24.png, piece-25.png, piece-26.png, piece-27.png, piece-28.png, piece-29.png, piece-30.png, piece-31.png, piece-32.png, piece-33.png, piece-34.png, piece-35.png, piece-36.png, piece-37.png, piece-38.png, piece-39.png, piece-40.png, piece-41.png, piece-42.png, piece-43.png, piece-44.png, piece-45.png, piece-46.png, piece-47.png, piece-48.png
+
+
+The updated studio images and the footwear collection were generated using OpenAI ImageGen. Footwear files include piece-49.png, piece-50.png, piece-51.png, piece-52.png, piece-53.png, piece-54.png, piece-55.png, piece-56.png, piece-57.png, piece-58.png, piece-59.png, piece-60.png.

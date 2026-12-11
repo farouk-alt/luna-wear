@@ -2485,3 +2485,72 @@ summary:focus-visible {
     font-size: 13px;
   }
 }
+
+/* Room for a fourth styling slot, with a shoe close-up on small screens. */
+.type-links .shoe-link,
+#shoe-view[aria-pressed="true"] {
+  background: #efe2ff;
+  color: #412553;
+}
+#shoe-view {
+  font: 13px Arial;
+  padding: 0 11px;
+  border-radius: 30px;
+  white-space: nowrap;
+}
+.turntable {
+  gap: 3px;
+}
+#shoe-view + button {
+  font-size: 22px;
+}
+.turntable [data-turn="0"] {
+  font-size: 13px;
+}
+.drag-note {
+  bottom: 68px;
+}
+.studio-layout .runway {
+  align-self: start;
+  position: sticky;
+  top: 98px;
+  height: clamp(560px, 76vh, 760px);
+  min-height: 0;
+}
+.studio-layout .slot-preview img {
+  object-fit: contain;
+}
+.shop-tools .filters {
+  flex-wrap: wrap;
+}
+.product-photo img,
+.detail-image,
+.category-card img {
+  image-rendering: auto;
+}
+.detail-image {
+  max-width: 512px;
+}
+.size-option span {
+  min-width: 36px;
+}
+@media (max-width: 900px) {
+  .studio-layout .runway {
+    height: clamp(305px, 46svh, 460px);
+    top: 76px;
+  }
+}
+@media (max-height: 650px) {
+  .studio-layout .runway {
+    position: relative;
+    top: 0;
+  }
+}
+
+.runway:has(#shoe-view[aria-pressed="true"]) .stage-label {
+  visibility: hidden;
+}
+.runway:has(#shoe-view[aria-pressed="true"]) #model {
+  top: 0;
+  height: 90%;
+}

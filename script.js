@@ -152,7 +152,7 @@
         (!$("#new-only").checked || p.isNew) &&
         (!$("#favorites-only").checked || favorites.has(p.id)) &&
         p.price <= max &&
-        `${p.name} ${p.color} ${p.category} ${p.type}`
+        `${p.name} ${p.color} ${p.category} ${p.type} ${p.category === "Footwear" ? "shoes" : ""}`
           .toLowerCase()
           .includes(query),
     );
@@ -208,7 +208,7 @@
     });
     const params = new URLSearchParams(location.search);
     if (
-      ["Tops", "Bottoms", "Dresses", "Layers", ...types].includes(
+      ["Tops", "Bottoms", "Dresses", "Layers", "Footwear", ...types].includes(
         params.get("category"),
       )
     )
@@ -299,22 +299,25 @@
     const p = product(id);
     if (!p) return;
     if (!$("#product-dialog").open) detailOrigin = document.activeElement;
+    const footwear = p.category === "Footwear";
     const related = [
       ...products.filter((x) => x.category === p.category && x.id !== p.id),
       ...products.filter((x) => x.category !== p.category),
     ].slice(0, 3);
     $("#product-details").innerHTML =
-      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div><div class="product-facts"><details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
-        .map(
-          (row) =>
-            `<tr><th scope="row">${row[0]}</th>${row
-              .slice(1)
-              .map((n) => `<td>${n}</td>`)
-              .join("")}</tr>`,
-        )
-        .join(
-          "",
-        )}</tbody></table></details><details><summary>Fit, fabric & care</summary><p>${escape(p.fit)}</p><p>Fictional fabric description: ${escape(p.fabric)}.</p><p>${escape(p.care)}</p></details></div><p class="detail-note">Imaginary product · AI-generated product image · No real orders.</p><div class="related-products"><h3>A few more you might love</h3><div class="related-list">${related.map((x) => `<button data-product="${x.id}"><img src="${x.image}" alt="${escape(x.name)}" loading="lazy">${escape(x.name)}</button>`).join("")}</div></div></div>`;
+      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your ${footwear ? "EU shoe " : ""}size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div><div class="product-facts">${
+        footwear
+          ? "<details><summary>Size guide · EU 36–41</summary><p>Choose your usual European shoe size. Sizes are illustrative for this school project.</p></details>"
+          : `<details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
+              .map(
+                (row) =>
+                  `<tr><th scope="row">${row[0]}</th>${row
+                    .slice(1)
+                    .map((n) => `<td>${n}</td>`)
+                    .join("")}</tr>`,
+              )
+              .join("")}</tbody></table></details>`
+      }<details><summary>Fit, material & care</summary><p>${escape(p.fit)}</p><p>Illustrative material: ${escape(p.fabric)}.</p><p>${escape(p.care)}</p></details></div><p class="detail-note">Imaginary product · AI-generated product image · No real orders.</p><div class="related-products"><h3>A few more you might love</h3><div class="related-list">${related.map((x) => `<button data-product="${x.id}"><img src="${x.image}" alt="${escape(x.name)}" loading="lazy">${escape(x.name)}</button>`).join("")}</div></div></div>`;
     $("#add-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const size = new FormData(event.currentTarget).get("size");
@@ -378,12 +381,14 @@
   const slots = [
     { key: "top", label: "The top", category: "Tops" },
     { key: "bottom", label: "The bottoms", category: "Bottoms" },
-    { key: "layer", label: "The layer", category: "Layers" },
+    { key: "layer", label: "The layer", category: "Layers", optional: true },
+    { key: "shoes", label: "The shoes", category: "Footwear", optional: true },
   ];
   let outfit = {
     top: { id: null, size: "" },
     bottom: { id: null, size: "" },
     layer: { id: null, size: "" },
+    shoes: { id: null, size: "" },
   };
   function outfitMessage(message) {
     $("#outfit-status").textContent = message;
@@ -394,7 +399,7 @@
       .map((slot) => {
         const selected = outfit[slot.key],
           p = product(selected.id);
-        return `<article class="outfit-slot"><div class="slot-heading"><h3>${slot.label}</h3><span>${slot.key === "layer" ? "Optional finishing touch" : "Your essential piece"}</span></div><div class="slot-preview">${p ? `<img src="${p.image}" alt="${escape(p.name)}"><span class="slot-price">${money(p.price)}</span>` : `<div class="slot-placeholder"><span>✧</span>${slot.key === "layer" ? "A little extra lovely" : "Your next favorite goes here"}</div>`}</div><label for="outfit-${slot.key}">Choose ${slot.key === "bottom" ? "bottoms" : `a ${slot.key}`}</label><select id="outfit-${slot.key}" data-outfit-product="${slot.key}"><option value="">${slot.key === "layer" ? "No layer for now" : "Choose a piece"}</option>${products
+        return `<article class="outfit-slot"><div class="slot-heading"><h3>${slot.label}</h3><span>${slot.optional ? "Optional finishing touch" : "Your essential piece"}</span></div><div class="slot-preview">${p ? `<img src="${p.image}" alt="${escape(p.name)}"><span class="slot-price">${money(p.price)}</span>` : `<div class="slot-placeholder"><span>✧</span>${slot.optional ? "A little extra lovely" : "Your next favorite goes here"}</div>`}</div><label for="outfit-${slot.key}">Choose ${slot.key === "shoes" ? "shoes" : slot.key === "bottom" ? "bottoms" : `a ${slot.key}`}</label><select id="outfit-${slot.key}" data-outfit-product="${slot.key}"><option value="">${slot.optional ? "No " + slot.key + " for now" : "Choose a piece"}</option>${products
           .filter((x) => x.category === slot.category)
           .map(
             (x) =>
@@ -402,7 +407,7 @@
           )
           .join(
             "",
-          )}</select><label for="size-${slot.key}">Size${slot.key === "layer" ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select><div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.key === "layer" ? '<button class="text-button" data-remove-layer>Remove layer</button>' : ""}` : ""}</div></article>`;
+          )}</select><label for="size-${slot.key}">Size${slot.key === "shoes" ? " (EU)" : slot.optional ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select><div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.optional ? `<button class="text-button" data-remove-${slot.key}>Remove ${slot.key}</button>` : ""}` : ""}</div></article>`;
       })
       .join("");
     updateBuilder();
@@ -432,6 +437,7 @@
       top: { id: null, size: "" },
       bottom: { id: null, size: "" },
       layer: { id: null, size: "" },
+      shoes: { id: null, size: "" },
     };
     look.items.forEach((id) => {
       const slot = slots.find((s) => s.category === product(id).category);
@@ -478,6 +484,7 @@
         top: { id: null, size: "" },
         bottom: { id: null, size: "" },
         layer: { id: null, size: "" },
+        shoes: { id: null, size: "" },
       };
       renderBuilder();
       $("#outfit-top").focus({ preventScroll: true });
@@ -556,6 +563,11 @@
     if (target.dataset.look) {
       event.preventDefault();
       loadLook(target.dataset.look, true);
+    }
+    if (target.hasAttribute("data-remove-shoes")) {
+      outfit.shoes = { id: null, size: "" };
+      renderBuilder();
+      $("#outfit-shoes").focus({ preventScroll: true });
     }
     if (target.hasAttribute("data-remove-layer")) {
       outfit.layer = { id: null, size: "" };
