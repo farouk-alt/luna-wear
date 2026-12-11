@@ -232,6 +232,32 @@
       .map(card)
       .join("");
 
+  // One shared confirmation for a single item or a whole outfit.
+  const receipt = document.createElement("dialog");
+  receipt.id = "bag-receipt";
+  receipt.setAttribute("aria-labelledby", "receipt-title");
+  document.body.append(receipt);
+  function confirmAddition(items) {
+    if ($("#product-dialog").open) $("#product-dialog").close();
+    const total = cart.reduce(
+      (sum, row) => sum + row.quantity * product(row.id).price,
+      0,
+    );
+    receipt.innerHTML = `
+      <button class="close-button" data-close="bag-receipt" aria-label="Close confirmation">×</button>
+      <div class="receipt-heading"><span aria-hidden="true">✓</span><p class="eyebrow">LUNA WEAR  /  DEMO BAG</p>
+      <h2 id="receipt-title">${items.length === 1 ? "Added to your bag" : "Your look is in the bag"}<em>!</em></h2></div>
+      <div class="receipt-list">${items
+        .map((item) => {
+          const p = product(item.id);
+          return `<div><img src="${p.image}" alt=""><p>${escape(p.name)}<small>${escape(p.color)} · Size ${item.size}</small></p><strong>${money(p.price)}</strong></div>`;
+        })
+        .join("")}</div>
+      <div class="receipt-total">Bag total <strong>${money(total)}</strong></div>
+      <button class="button dark" data-view-bag autofocus>View bag →</button>
+      <button class="text-button" data-close="bag-receipt">Keep shopping</button>`;
+    openDialog("bag-receipt");
+  }
   // Native dialogs provide modal keyboard focus and Escape-to-close behavior.
   function openDialog(id) {
     $$(".header nav.open").forEach((nav) => nav.classList.remove("open"));
@@ -243,7 +269,11 @@
   $$("dialog").forEach((dialog) => {
     dialog.addEventListener("close", () => {
       document.body.classList.toggle("modal-open", Boolean($("dialog[open]")));
-      if (dialog.id === "product-dialog" && detailOrigin?.isConnected)
+      if (
+        dialog.id === "product-dialog" &&
+        !document.querySelector("dialog[open]") &&
+        detailOrigin?.isConnected
+      )
         detailOrigin.focus({ preventScroll: true });
     });
     dialog.addEventListener("click", (event) => {
@@ -293,14 +323,14 @@
         $("#add-status").textContent = error;
         return;
       }
-      $("#add-status").innerHTML =
-        `<p>${escape(p.name)} · ${size} added to your bag.</p><button class="text-button" data-view-bag>View bag</button>`;
+      confirmAddition([{ id: p.id, size }]);
     });
     openDialog("product-dialog");
     $("#product-dialog").scrollTop = 0;
     $("#product-dialog>.close-button").focus({ preventScroll: true });
   }
   function openCart() {
+    if (receipt.open) receipt.close();
     if ($("#product-dialog").open) $("#product-dialog").close();
     renderCart();
     openDialog("cart-dialog");
@@ -355,13 +385,8 @@
     bottom: { id: null, size: "" },
     layer: { id: null, size: "" },
   };
-  function outfitMessage(message, success = false) {
+  function outfitMessage(message) {
     $("#outfit-status").textContent = message;
-    if (success)
-      $("#outfit-status").insertAdjacentHTML(
-        "beforeend",
-        ' <button class="text-button" data-view-bag>View bag</button>',
-      );
   }
   function renderBuilder() {
     if (!$("#outfit-builder")) return;
@@ -377,12 +402,13 @@
           )
           .join(
             "",
-          )}</select><label for="size-${slot.key}">Size${slot.key === "layer" ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Choose a size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select><div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.key === "layer" ? '<button class="text-button" data-remove-layer>Remove layer</button>' : ""}` : ""}</div></article>`;
+          )}</select><label for="size-${slot.key}">Size${slot.key === "layer" ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select><div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.key === "layer" ? '<button class="text-button" data-remove-layer>Remove layer</button>' : ""}` : ""}</div></article>`;
       })
       .join("");
     updateBuilder();
   }
   function updateBuilder() {
+    window.previewOutfit?.(outfit);
     const selected = Object.values(outfit).filter((row) => row.id);
     const total = selected.reduce((sum, row) => sum + product(row.id).price, 0);
     $("#outfit-total").textContent = money(total);
@@ -416,14 +442,14 @@
       `${look.name} is on your styling board. Choose your sizes or swap a piece.`,
     );
     if (focus) {
-      $("#builder").scrollIntoView();
+      $(".studio-layout").scrollIntoView();
       $("#outfit-top").focus({ preventScroll: true });
     }
   }
   if ($("#outfit-builder")) {
     renderBuilder();
     const initialLook = new URLSearchParams(location.search).get("look");
-    if (initialLook) loadLook(initialLook);
+    loadLook(initialLook || "city-stroll");
     $("#outfit-builder").addEventListener("change", (event) => {
       const key = event.target.dataset.outfitProduct;
       const sizeKey = event.target.dataset.outfitSize;
@@ -437,6 +463,16 @@
         updateBuilder();
       }
     });
+    $("#shuffle").onclick = () => {
+      for (const slot of slots) {
+        const options = products.filter(
+          (p) => p.category === slot.category && p.id !== outfit[slot.key].id,
+        );
+        const chosen = options[Math.floor(Math.random() * options.length)];
+        outfit[slot.key] = { id: chosen.id, size: "" };
+      }
+      renderBuilder();
+    };
     $("#reset-outfit").onclick = () => {
       outfit = {
         top: { id: null, size: "" },
@@ -448,11 +484,13 @@
     };
     $("#add-outfit").onclick = () => {
       if (!outfit.top.id || !outfit.bottom.id) return;
-      const error = addItems(Object.values(outfit).filter((row) => row.id));
-      outfitMessage(
-        error || "Your complete outfit was added to the bag. Lovely together.",
-        !error,
-      );
+      const items = Object.values(outfit).filter((row) => row.id);
+      const error = addItems(items);
+      if (error) outfitMessage(error);
+      else {
+        updateBuilder();
+        confirmAddition(items);
+      }
     };
   }
 

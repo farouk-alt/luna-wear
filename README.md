@@ -1,4 +1,4 @@
-# Luna Wear — The Everyday Edit, Vol. 02
+# Luna Wear — The Everyday Edit, Vol. 03
 
 A fictional, four-page clothing boutique for a first-year high school project. Built with **HTML5, CSS3 and vanilla JavaScript**. No framework, backend, database, account, payment service or build step.
 
@@ -34,7 +34,9 @@ All prices are in Moroccan dirhams (MAD). Each product has an AI-generated garme
 3. Increase or decrease quantities, remove pieces, and check the total. Each product and size can have at most ten items.
 4. Select **Finish demo shopping**. It shows a confirmation but keeps the bag, places no order and takes no payment.
 5. Tap a product's heart. The header heart opens the Shop's Favorites view.
-6. Open the Lookbook and choose **Make this look yours**. Select sizes, replace pieces if you like, then add the outfit to your bag.
+6. Open the Lookbook and drag the model to rotate it. Use **Surprise me** or scroll down and choose **Make this look yours**. Select sizes, replace pieces if you like, then add the outfit to your bag.
+
+The studio approximates colors and silhouettes. Neutral basics fill empty slots. Size choices only affect the bag. The confirmation popup shows added pieces and the total for the entire bag.
 
 The outfit builder requires a top and bottoms. A layer is optional. Every selected piece needs a size. Replacing a piece clears its size selection. Before adding an outfit, JavaScript checks the entire selection: if any line would exceed the quantity limit, **nothing is added**.
 
@@ -42,6 +44,7 @@ The outfit builder requires a top and bottoms. A layer is optional. Every select
 
 - `index.html`, `shop.html`, `lookbook.html`, `about.html`: the four static pages.
 - `data.js`: the catalog and curated looks. Edit these objects to customize products.
+- `studio.js` draws the rotatable 3D avatar on the Lookbook canvas using plain JavaScript.
 - `script.js`: shared cart, favorites, dialogs, page-specific controls and the outfit builder.
 - `style.css`: base palette, typography, cards and responsive styles.
 - `boutique.css`: the expanded layouts and refinements for the four-page edition, loaded after the base styles.
@@ -81,9 +84,9 @@ See `.qa/VALIDATION.md` for the checks performed and visual-review limits.
 
 ## GitHub Pages — only when approved
 
-**This project has not been published.** The ready-to-upload copy is in `github-pages/`, and the same files are packaged in `luna-wear-github-pages.zip`. Extract the ZIP and upload its contents to the repository root. Do not upload the ZIP itself or an extra enclosing folder. The package includes `.nojekyll` and excludes all testing tools and development dependencies.
+[Open the live Luna Wear site](https://farouk-alt.github.io/luna-wear/). The ready-to-upload copy is in `github-pages/`, and the same files are packaged in `luna-wear-github-pages.zip`. Extract the ZIP and upload its contents to the repository root. Do not upload the ZIP itself or an extra enclosing folder. The package includes `.nojekyll` and excludes all testing tools and development dependencies.
 
-Follow **[GITHUB-PAGES.md](GITHUB-PAGES.md)** for the exact setup steps, school-device checklist, and troubleshooting. Your niece will use the published HTTPS website link; your computer will not need to stay on. Each device keeps its own bag and favorites.
+Follow **[GITHUB-PAGES.md](GITHUB-PAGES.md)** for the exact setup steps, school-device checklist, and troubleshooting. Students can open the public link on any connected device. Each device keeps its own bag and favorites.
 
 Configure GitHub Pages to serve the repository's main branch root. All website links and asset paths are relative, so repository subdirectory hosting is supported. No API keys, secrets, paid services or build commands are needed. The `.qa/responsive.html` file is only a local layout-testing tool; it now uses relative files and works without the optional preview server.
 

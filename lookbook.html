@@ -12,6 +12,7 @@
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
     <script src="data.js" defer></script>
+    <script src="studio.js" defer></script>
     <script src="script.js" defer></script>
     <link rel="stylesheet" href="boutique.css" />
   </head>
@@ -56,7 +57,9 @@
             <path
               d="M20.8 4.6a5.5 5.5 0 0 0-8.8 1 5.5 5.5 0 0 0-8.8-1C-1 9 6 15.7 12 20c6-4.3 13-11 8.8-15.4Z"
             /></svg
-          ><span id="favorite-count" class="mini-count" aria-live="polite">0</span></a
+          ><span id="favorite-count" class="mini-count" aria-live="polite"
+            >0</span
+          ></a
         ><button
           class="bag-button"
           id="cart-toggle"
@@ -75,28 +78,70 @@
           Good outfits.<br />
           <em>Better moods.</em>
         </h1>
-        <p>
-          Six little stories to wear your way. Start with a look, then make it
-          yours.
-        </p>
-        <a class="button dark" href="#builder">Build your own outfit</a
+        <p>Spin the model, switch the pieces and find a look you love.</p>
+        <a class="button dark" href="#builder">Try the 3D studio ↓</a
+        ><a class="text-link" href="#inspiration">Browse six looks</a
         ><span class="intro-star" aria-hidden="true">✧</span>
       </section>
-      <section class="section-wrap">
-        <div id="all-looks" class="looks-grid full-looks"></div>
-      </section>
+
       <section class="builder-section" id="builder">
         <div class="section-heading">
           <div>
-            <p class="eyebrow">YOUR STYLE, YOUR RULES</p>
-            <h2>Let’s put it <em>together.</em></h2>
+            <p class="eyebrow">LUNA / 3D STYLE STUDIO</p>
+            <h2>Style it <em>live.</em></h2>
           </div>
           <p>
             Pick a top and bottoms. Add a layer if you like.<br />
             Choose each size, then make it a look.
           </p>
         </div>
-        <div id="outfit-builder" class="outfit-builder"></div>
+
+        <div class="studio-layout">
+          <section class="runway" aria-label="3D outfit preview">
+            <div class="stage-label"><span>✦</span> LUNA STUDIO</div>
+            <div class="skin" role="group" aria-label="Model skin tone">
+              <button
+                data-tone="0"
+                aria-label="Light skin"
+                aria-pressed="false"
+              ></button>
+              <button
+                data-tone="1"
+                aria-label="Medium skin"
+                aria-pressed="true"
+              ></button>
+              <button
+                data-tone="2"
+                aria-label="Deep skin"
+                aria-pressed="false"
+              ></button>
+            </div>
+            <div class="stage-type" aria-hidden="true">Luna</div>
+            <canvas
+              id="model"
+              width="480"
+              height="1200"
+              role="img"
+              hidden
+            ></canvas>
+            <p id="studio-fallback">
+              3D preview unavailable. You can still style the pieces below.
+            </p>
+            <div class="turntable">
+              <button data-turn="-1" aria-label="Rotate left">↶</button
+              ><button data-turn="0">Front</button
+              ><button data-turn="1" aria-label="Rotate right">↷</button>
+            </div>
+            <span class="drag-note">Drag to turn · 360°</span>
+          </section>
+          <div class="wardrobe">
+            <div class="rack-title">
+              <h3>Your pieces</h3>
+              <button id="shuffle" type="button">✦ Surprise me</button>
+            </div>
+            <div id="outfit-builder" class="outfit-builder"></div>
+          </div>
+        </div>
         <div class="builder-summary">
           <div>
             <span>Your outfit total</span
@@ -113,9 +158,18 @@
           Choose a top and bottoms to get started.
         </p>
         <p class="fine-print">
-          A styling preview, not a virtual fitting. All products and purchases
-          are fictional.
+          The model shows approximate colors and shapes. Empty slots use neutral
+          basics. Size choices affect the bag only.
         </p>
+      </section>
+      <section class="section-wrap" id="inspiration">
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">THE LOOKBOOK</p>
+            <h2>Six looks, <em>your way.</em></h2>
+          </div>
+        </div>
+        <div id="all-looks" class="looks-grid full-looks"></div>
       </section>
     </main>
     <footer class="footer">

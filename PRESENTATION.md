@@ -73,7 +73,7 @@ Hello everyone. Today I am presenting Luna Wear, a fictional clothing website wi
 
 My goal was to create a modern boutique that is attractive, easy to understand and interactive. I chose lavender, soft pink, cream and charcoal for the visual identity, and a moon symbol for the logo.
 
-The website has four pages. Home introduces the collection. Shop presents forty-eight clothing products. The Lookbook gives outfit inspiration and lets visitors build their own look. The last page explains the brand idea and contains questions and a demonstration contact form.
+The website has four pages. Home introduces the collection. Shop presents forty-eight clothing products. In the Lookbook I can choose clothes, turn a 3D character and see the colors together. A popup shows what I put in the bag. The last page explains the brand idea and contains questions and a demonstration contact form.
 
 I used three technologies. HTML gives the pages their structure. CSS controls the design and makes it adapt to different screen sizes. JavaScript makes the shopping features work.
 
@@ -106,3 +106,9 @@ Thank you for listening.
 **What happens to contact messages?** The form prevents normal submission, shows feedback and clears the pretend message. It is never transmitted or stored.
 
 **Is the website online?** It is prepared for free static hosting, but it has not been published. Publication requires the project owner's approval.
+
+## How the 3D studio works
+
+HTML provides a canvas, like a blank drawing board. JavaScript builds a character from rings of points in three dimensions. It connects the points into triangles, turns them when I drag and draws the nearest surfaces. Selecting a garment changes the shapes and colors. The model is a styling illustration. It cannot predict how a real size fits.
+
+For the live demo, open the Lookbook, try **Surprise me**, rotate the model, choose three sizes and add the outfit. The popup shows the new items and the bag total.

@@ -1,6 +1,6 @@
 # Put Luna Wear on GitHub Pages
 
-The project is ready for static hosting. It has **not been published**.
+The project is ready for static hosting. The [published store](https://farouk-alt.github.io/luna-wear/) updates when changes are pushed to the main branch of farouk-alt/luna-wear. The steps below also work for a separate copy.
 
 Once published, your niece can open its public HTTPS link on a school computer, phone or tablet. She will not need a GitHub account, VS Code, the original files, or your computer to be running. The school needs internet access and must allow the GitHub Pages domain.
 
@@ -14,7 +14,7 @@ The `github-pages` folder contains the same clean files. Do not upload that encl
 
 1. Sign in to your GitHub account and create a **public** repository named `luna-wear`. Public repositories support GitHub Pages on GitHub Free.
 2. Use **Add file → Upload files**. Upload the extracted files and the entire `assets` folder, preserving its folder structure. Commit to `main`.
-3. Confirm that `index.html`, `shop.html`, `lookbook.html`, `about.html`, the CSS files, `data.js`, `script.js`, and `assets/` are visible at the repository root. Include `.nojekyll`; it tells GitHub to serve the static files without a Jekyll build.
+3. Confirm that `index.html`, `shop.html`, `lookbook.html`, `about.html`, the CSS files, `data.js`, `studio.js`, `script.js`, and `assets/` are visible at the repository root. Include `.nojekyll`; it tells GitHub to serve the static files without a Jekyll build.
 4. Open **Settings → Pages**. Under **Build and deployment**, choose **Deploy from a branch**. Choose `main` and `/(root)`, then save.
 5. Wait for deployment to finish. In **Settings → Pages**, use **Visit site** to get the actual website link. Publication can take up to ten minutes.
 6. Send your niece that website link, not the repository address and not a local file or `127.0.0.1` address.
