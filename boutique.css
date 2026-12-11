@@ -2553,4 +2553,11 @@ summary:focus-visible {
 .runway:has(#shoe-view[aria-pressed="true"]) #model {
   top: 0;
   height: 90%;
+  filter: none;
+}
+.runway:has(#shoe-view[aria-pressed="true"]):after {
+  width: 118%;
+  height: 36%;
+  bottom: 8%;
+  background: linear-gradient(35deg, #e1d1ff, #fff7fc, #ffe5f4);
 }

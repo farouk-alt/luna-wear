@@ -7,9 +7,9 @@
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const { sin, cos, PI } = Math;
-  const { width: w, height: h } = canvas;
-  const frame = ctx.createImageData(w, h);
-  const depth = new Float32Array(w * h);
+  let { width: w, height: h } = canvas;
+  let frame = ctx.createImageData(w, h);
+  let depth = new Float32Array(w * h);
   let angle = -0.12,
     tone = 1,
     selection = {},
@@ -143,6 +143,10 @@
   const zoomButton = document.querySelector("#shoe-view");
   zoomButton.onclick = () => {
     shoeZoom = !shoeZoom;
+    // Increase the horizontal resolution so fine straps remain clear.
+    w = canvas.width = shoeZoom ? 1000 : 480;
+    frame = ctx.createImageData(w, h);
+    depth = new Float32Array(w * h);
     zoomButton.textContent = shoeZoom ? "Full look" : "Shoes";
     zoomButton.setAttribute("aria-pressed", String(shoeZoom));
     zoomButton.setAttribute(
@@ -197,6 +201,7 @@
   }
   // Ring format: height from top, half-width, depth radius, center X and Z.
   function shape(color, rows, gap = 0, pleats = 0, sleeve = false) {
+    if (shoeZoom && rows.every((row) => row[0] < 400)) return;
     surface = fabricFor(color);
     if (surface && sleeve) {
       surface.sleeve = true;
@@ -221,17 +226,7 @@
           0.76 +
           0.32 * ((-0.55 * nx + 0.8 * nz) * cos(slope) + 0.63 * sin(slope)) +
           0.08 * fold;
-        const across = x * cos(angle) + z * sin(angle),
-          forward = z * cos(angle) - x * sin(angle);
-        const p = [
-          w / 2 + across * (shoeZoom ? 3.65 : h / 600),
-          shoeZoom ? (y - 285 + forward * 0.24) * 3.65 : (y * h) / 600,
-          forward,
-          light,
-          x,
-          y,
-          z,
-        ];
+        const p = project(x, y, z, light);
         ring.push(p);
         if (i && previous) {
           triangle(previous[i - 1], previous[i], p, color);
@@ -249,144 +244,465 @@
     }
     shape(color, rows);
   }
-  // Shoes are built around the same ankle as the leg. Heights and trims
-  // are specific to the pair, including open toes, laces and heels.
-  function footwear(x, side, skin, id) {
+  // The shoe camera looks down slightly to show the instep and toe box.
+  function project(x, y, z, light) {
+    const across = x * cos(angle) + z * sin(angle);
+    const forward = z * cos(angle) - x * sin(angle);
+    const scale = shoeZoom ? 7 : h / 600;
+    return [
+      w / 2 + across * scale,
+      shoeZoom ? (y - 440 + forward * 0.42) * scale : y * scale,
+      forward,
+      light,
+      x,
+      y,
+      z,
+    ];
+  }
+
+  // A shoe is built in local coordinates. Positive X always means the
+  // outside of this foot. Mirror it for the other foot and turn it out a little.
+  function footwear(center, side, skin, id) {
+    surface = null;
     const leather =
       [
-        0xb9753c, 0x252428, 0xf9f7f5, 0xe5a4ab, 0x211e21, 0xb16d34, 0x62212c,
-        0xf7c4bc, 0xc4122a, 0xffedce, 0xcfaae9, 0xae5e2d,
-      ][id - 49] || 0xfff8ed;
-    const sandal = [49, 50, 59, 60].includes(id),
-      boot = id === 53 || id === 54;
-    const heel = id === 54 || id === 57;
-    const sole =
-      id === 58
-        ? 0xdcb47c
-        : id === 51
-          ? 0xffffff
-          : id === 52
-            ? 0xc28a5e
-            : id === 59
-              ? leather
-              : id === 50
-                ? 0xa47748
-                : sandal
-                  ? 0x99552e
-                  : 0x392a28;
-    const base = heel ? 571 : id === 58 ? 565 : 572;
-    if (!id) {
+        0xb97540, 0x29272a, 0xf6f3f1, 0xe3a4aa, 0x262329, 0xb36d36, 0x672431,
+        0xf4b9b0, 0xc61330, 0xffebcb, 0xcda7e8, 0xad5f30,
+      ][id - 49] || 0xfff9ed;
+    const open = [49, 50, 59, 60].includes(id);
+    const trainer = !id || id === 51 || id === 52;
+    const boot = id === 53 || id === 54;
+    const high = id === 54 || id === 57;
+    const foam = id === 59,
+      wedge = id === 58;
+    const gold = 0xf2c57d;
+    const floor = 580;
+    const bed = open
+      ? id === 49 || id === 60
+        ? 575
+        : 571
+      : wedge
+        ? 565
+        : trainer
+          ? 572
+          : 576;
+    const tilt = 0.105;
+    const world = (x, y, z) => [
+      center + side * (x * cos(tilt) + z * sin(tilt)),
+      y,
+      z * cos(tilt) - x * sin(tilt),
+    ];
+    // Connect adjacent profiles. Lighting follows the surface normals so
+    // curved leather, toes and the rolled edges of soles shade smoothly.
+    function mesh(color, rows, steps, sample) {
+      const grid = [];
+      for (let j = 0; j <= rows; j++) {
+        const row = [];
+        for (let i = 0; i <= steps; i++)
+          row.push(world(...sample(j, i / steps)));
+        grid.push(row);
+      }
+      let last;
+      for (let j = 0; j <= rows; j++) {
+        const row = [];
+        for (let i = 0; i <= steps; i++) {
+          const p = grid[j][i];
+          const a = grid[j][Math.max(0, i - 1)],
+            b = grid[j][Math.min(steps, i + 1)];
+          const c = grid[Math.max(0, j - 1)][i],
+            d = grid[Math.min(rows, j + 1)][i];
+          const ax = b[0] - a[0],
+            ay = b[1] - a[1],
+            az = b[2] - a[2];
+          const bx = d[0] - c[0],
+            by = d[1] - c[1],
+            bz = d[2] - c[2];
+          const nx = ay * bz - az * by,
+            ny = az * bx - ax * bz,
+            nz = ax * by - ay * bx;
+          const length = Math.hypot(nx, ny, nz) || 1;
+          const facing =
+            nz * cos(angle) - nx * sin(angle) - (shoeZoom ? 0.42 : 0) * ny;
+          const diffuse =
+            ((-0.42 * (nx * cos(angle) + nz * sin(angle)) -
+              0.75 * ny +
+              0.5 * (nz * cos(angle) - nx * sin(angle))) *
+              Math.sign(facing)) /
+            length;
+          const light = 0.77 + 0.34 * diffuse;
+          row.push(project(...p, light));
+          if (i && last) {
+            triangle(last[i - 1], last[i], row[i], color);
+            triangle(last[i - 1], row[i - 1], row[i], color);
+          }
+        }
+        last = row;
+      }
+    }
+    // Each section runs from heel to toe: depth, half width, top, bottom,
+    // lateral offset. Rounded rectangles give a flat base and a soft edge.
+    function loft(color, sections, power = 0.8) {
+      const curve = (n) => Math.sign(n) * Math.pow(Math.abs(n), power);
+      mesh(color, sections.length - 1, 32, (j, u) => {
+        const [z, r, top, bottom, offset = 0] = sections[j];
+        return [
+          offset + r * curve(sin(2 * PI * u)),
+          (top + bottom) / 2 - (curve(cos(2 * PI * u)) * (bottom - top)) / 2,
+          z,
+        ];
+      });
+    }
+    function detail(color, x, y, z, rx, ry, rz) {
+      oval(color, ...world(x, y, z), rx, ry, rz);
+    }
+    function cuff(color, y, r, d, height) {
+      shape(color, [
+        [y, r - 0.5, d - 0.5, center],
+        [y + 0.6, r, d, center],
+        [y + height, r, d, center],
+        [y + height + 0.4, r - 0.4, d - 0.4, center],
+      ]);
+    }
+    const outline = [
+      [-15, 0, 0],
+      [-14.7, 2.8, 0],
+      [-14, 5, 0],
+      [-11, 9, 0],
+      [-6, 11, 0],
+      [1, 11, 0],
+      [9, 10.6, 1],
+      [16, 12.8, 1],
+      [23, 15.1, 0.6],
+      [29, 15.8, 0],
+      [35, 15, -0.6],
+      [40, 13, -2],
+      [43, 10, -3.3],
+      [45, 6, -4.2],
+      [45.8, 3, -4.6],
+      [46, 0, -4.7],
+    ];
+    if (high)
+      outline.splice(
+        9,
+        5,
+        [35, 13, -1],
+        [40, 9, -2],
+        [44, 5, -3],
+        [46, 2, -4],
+        [47, 0, -4],
+      );
+    const lift = (z) =>
+      high
+        ? Math.max(0, Math.min(21, (26 - z) * 0.82))
+        : wedge
+          ? Math.max(0, (25 - z) * 0.29)
+          : 0;
+    function sole(color, top, bottom, inset = 0) {
+      loft(
+        color,
+        outline.map(([z, r, x]) => {
+          const tip = Math.max(0, z - 35) * 0.14;
+          return [
+            z,
+            Math.max(0.05, r - inset),
+            top - lift(z) - tip,
+            bottom - (wedge ? 0 : lift(z)) - tip,
+            x,
+          ];
+        }),
+        0.38,
+      );
+    }
+    const rubber = trainer
+      ? id === 52
+        ? 0xb7804a
+        : 0xdcd8df
+      : foam
+        ? 0xa87aca
+        : id === 49 || id === 60
+          ? 0x844122
+          : 0x2e2224;
+    sole(rubber, high ? bed + 1 : floor - 1.4, floor, 0.3);
+    sole(
+      wedge
+        ? 0xd9ad78
+        : trainer
+          ? 0xfffaf2
+          : foam
+            ? leather
+            : id === 50
+              ? 0xaf8254
+              : open
+                ? 0xb66c36
+                : rubber,
+      bed,
+      high ? bed + 1.6 : floor - 0.9,
+    );
+    sole(
+      open ? (foam ? 0xe0bdf5 : 0xe0aa71) : leather,
+      bed - 0.7,
+      bed + 0.3,
+      0.55,
+    );
+    if (high) {
+      const r = id === 57 ? 2 : 8;
       shape(leather, [
-        [536, 11, 13, x],
-        [551, 14, 19, x, 5],
-        [562, 16, 29, x, 13],
-        [572, 17, 31, x, 14],
+        [553, 10, 10, center, -4],
+        [558, r + 1, r + 1, center, -6],
+        [578, r, r, center, -7],
       ]);
-      shape(0xe0d5e8, [
-        [570, 17, 31, x, 14],
-        [579, 17, 31, x, 14],
+      shape(rubber, [
+        [578, r, r, center, -7],
+        [580, r, r, center, -7],
       ]);
-      return;
     }
     if (boot) {
-      const y = id === 54 ? 401 : 496;
+      const y = id === 54 ? 399 : 492;
       shape(leather, [
-        [y, 21, 23, x],
-        [y + 4, 21, 23, x],
-        [521, 15, 17, x],
-        [551, 15, 19, x, 3],
+        [y, 20, 23, center],
+        [y + 8, 20, 23, center],
+        [y + 28, 19, 22, center],
+        [526, 14, 16, center],
+        [539, 14, 15, center],
+        [high ? 553 : 568, 13, 15, center],
+      ]);
+      cuff(id === 54 ? 0x91502a : 0x171519, y, 20.5, 23.5, 2);
+      if (id === 53) detail(0x18171b, 13, 522, 0, 3, 22, 9);
+    } else {
+      shape(skin, [
+        [529, 8.45, 10, center],
+        [540, 8.6, 10, center],
+        [bed - 20 - lift(0) * 0.62, 8.9, 10.8, center, 0.5],
+        [bed - 11 - lift(0), 8.4, 9, center, 1],
       ]);
     }
-    if (!boot)
-      shape(skin, [
-        [532, 9, 10, x],
-        [548, 10, 13, x, 2],
-        [558, 12, 20, x, 6],
-        [base, 14, 28, x, 13],
-      ]);
-    if (heel) {
-      const r = id === 57 ? 3 : 9;
-      shape(leather, [
-        [545, 13, 13, x, -4],
-        [555, r, r, x, -7],
-        [579, r, r, x, -7],
-      ]);
-      shape(leather, [
-        [541, 13, 16, x],
-        [552, 15, 23, x, 7],
-        [564, 15, 19, x, 21],
-        [575, 12, 13, x, 32],
-      ]);
-      oval(sole, x, 575, 32, 13, 3, 14);
+    const footProfile = [
+      [-12, 0.1, bed - 11, bed - 10],
+      [-10, 6, bed - 18, bed - 1],
+      [-5, 9, bed - 21, bed],
+      [1, 9.6, bed - 23, bed],
+      [8, 9.4, bed - 21, bed - 1, 1],
+      [15, 10.8, bed - 17, bed - 1.5, 1],
+      [22, 13, bed - 13, bed, 0.5],
+      [27, 13.4, bed - 10, bed],
+      [31, 12.5, bed - 8, bed - 0.2, -1],
+      [33, 9, bed - 6, bed - 1, -3],
+      [34, 1, bed - 4, bed - 3, -5],
+    ];
+    // A curved band goes up and over the foot, with its ends set into the sole.
+    function band(color, z, width, slant = 0) {
+      mesh(color, 6, 28, (j, u) => {
+        const a = PI * (u - 0.5),
+          across = sin(a);
+        const depth = z + slant * across + (j / 6 - 0.5) * width;
+        const edge = j === 0 || j === 6 ? 0 : 0.42;
+        // Follow the instep down to the sides before joining the footbed.
+        let index = 1;
+        while (index < footProfile.length - 1 && footProfile[index][0] < depth)
+          index++;
+        const left = footProfile[index - 1],
+          right = footProfile[index];
+        const mix = (depth - left[0]) / (right[0] - left[0]);
+        const at = (k) => (left[k] || 0) * (1 - mix) + (right[k] || 0) * mix;
+        const margin = 1.05 + edge + (slant > 2 ? 0.65 : 0);
+        const t = Math.sin(Math.max(-PI / 2, Math.min(PI / 2, a * 1.25)));
+        const arc = Math.sign(t) * Math.abs(t) ** 0.8;
+        const height = Math.max(0, cos(a * 1.25)) ** 0.8;
+        const sidewall = Math.max(0, (Math.abs(u - 0.5) - 0.4) * 10);
+        const radius = at(1) + margin;
+        const y = (at(2) + at(3)) / 2 - height * ((at(3) - at(2)) / 2 + margin);
+        return [at(4) + radius * arc, y + (bed - y) * sidewall, depth];
+      });
+    }
+    if (open) {
+      // The arch clears the insole. The forefoot ends behind the toes.
+      loft(skin, footProfile);
+      // Inner big toe first. Each toe tapers and has its own nail and knuckle.
+      const toes = [
+        [-9.2, 3.59, 42.8, 6.7],
+        [-2.65, 2.65, 42, 5.95],
+        [2.55, 2.26, 40.4, 5.5],
+        [7, 1.92, 38.3, 5.15],
+        [10.8, 1.69, 35.6, 4.65],
+      ];
+      for (const [x, r, end, height] of toes) {
+        const start = 27 - Math.max(0, x) * 0.18;
+        loft(
+          skin,
+          [
+            [start, 0.6 * r, bed - 6, bed - 1, x * 0.91],
+            [start + 3, r, bed - height, bed - 0.45, x * 0.95],
+            [end - 4.9, r * 0.96, bed - height + 0.25, bed - 0.55, x],
+            [end - 3, r, bed - height, bed - 0.65, x],
+            [end - 1.5, r * 0.9, bed - height + 0.3, bed - 1, x],
+            [end - 0.55, r * 0.65, bed - height + 1, bed - 1.45, x],
+            [end, 0.02, bed - height * 0.57, bed - height * 0.52, x],
+          ],
+          1,
+        );
+        detail(
+          [0xffdfd5, 0xe7a48e, 0xc18a78][tone],
+          x,
+          bed - height + 0.34,
+          end - 2.8,
+          r * 0.66,
+          0.53,
+          r * 0.65,
+        );
+      }
+      if (id === 49) {
+        band(leather, 26, 4.5, 1.6);
+        band(leather, 16, 3.5, -6);
+        band(leather, 16, 3.5, 6);
+        cuff(leather, bed - 29, 10, 11.6, 4);
+        for (const s of [-1, 1])
+          detail(leather, s * 9.6, bed - 14, -4, 1.55, 14.7, 2.6);
+        detail(gold, 10, bed - 27, 3, 1.2, 3.1, 3.8);
+        detail(0x91522d, 10.9, bed - 27, 3, 0.7, 1.8, 2.6);
+      } else if (id === 50) {
+        for (const z of [12, 24]) {
+          band(leather, z, 9, 1);
+          detail(gold, 9, bed - (z === 12 ? 18 : 11), z, 3.7, 2.1, 5.6);
+          detail(leather, 9, bed - (z === 12 ? 19 : 12), z, 2.8, 1.7, 4.4);
+        }
+      } else if (foam) {
+        band(leather, 21, 17);
+        band(0xd9b6f2, 29, 1.4);
+      } else {
+        for (const s of [-1, 1]) {
+          mesh(leather, 20, 12, (j, u) => {
+            const t = j / 20,
+              a = u * 2 * PI;
+            return [
+              s * (12.6 - 2 * t) - 5.6 * t - s * 10.6 * t ** 2 + 1.6 * cos(a),
+              bed - 1 - 9 * t - 15 * sin(PI * t) ** 0.53 + 1.3 * sin(a),
+              11 + 23 * t,
+            ];
+          });
+        }
+        detail(leather, -5.6, bed - 6, 34, 1.3, 6, 1.4);
+      }
       return;
     }
-    shape(sole, [
-      [base - 1, 17, 31, x, 14],
-      [578, 17, 31, x, 14],
-      [580, 16, 30, x, 14],
-    ]);
-    if (sandal) {
-      oval(skin, x, 566, 24, 14, 7, 19);
-      for (let toe = 0; toe < 5; toe++)
-        oval(skin, x + side * (toe * 5 - 10), 567, 39 - toe, 3.1, 4, 5);
-      if (id === 60) {
-        for (const s of [-1, 1])
-          shape(leather, [
-            [553, 2, 3, x + s * 12, 12],
-            [560, 3, 4, x + s * 7, 24],
-            [565, 2, 3, x, 36],
-            [572, 2, 2, x, 36],
-          ]);
-      } else {
-        const thick = id === 59 ? 10 : id === 50 ? 6 : 3;
-        for (const z of id === 59 ? [22] : [12, 29]) {
-          shape(leather, [
-            [z < 20 ? 546 : 555, 4, thick, x, z],
-            [z < 20 ? 549 : 558, 12, thick, x, z],
-            [565, 16, thick, x, z],
-            [573, 16, thick, x, z],
-          ]);
-          if (id === 50)
-            oval(0xefc477, x + side * 10, z < 20 ? 549 : 558, z, 4, 2, 6);
-        }
-        if (id === 49)
-          shape(leather, [
-            [539, 11, 13, x],
-            [545, 11, 13, x],
-          ]);
-      }
-    } else {
-      const sneaker = id === 51 || id === 52;
-      shape(leather, [
-        [boot ? 538 : sneaker ? 539 : 553, 13, 16, x, 2],
-        [555, 15, 23, x, 8],
-        [base - 8, 16, 29, x, 13],
-        [base, 17, 31, x, 14],
+    // Closed uppers follow the raised heel and narrow toward the toe.
+    const point = id === 57 || id === 54;
+    const upper = [
+      [-14, 0, 9],
+      [-13, 5, trainer ? 23 : 14],
+      [-12, 7, trainer ? 28 : 19],
+      [-7, 11, trainer || boot ? 31 : 21],
+      [0, 11, trainer || boot ? 32 : 18],
+      [9, 11.5, trainer || boot ? 27 : 14],
+      [17, 13, trainer ? 21 : 13],
+      [25, 14.6, trainer ? 16 : 12],
+      [33, 14, trainer ? 13 : 10, -0.7],
+      [38, point ? 9 : 12.6, 10, -2],
+      [41, point ? 6 : 10.7, 9, -3],
+      [43, point ? 4 : 8, 7, -3.5],
+      [44.5, point ? 2 : 5, 5, -4],
+      [45.2, point ? 1 : 3, 3, -4],
+      [point ? 46 : 45.6, 0, 1, -4],
+    ];
+    if (!trainer && !boot && id !== 55) {
+      loft(skin, [
+        [0, 9, bed - 21 - lift(0), bed - lift(0)],
+        [9, 9.6, bed - 19 - lift(9), bed - lift(9)],
+        [18, 11, bed - 14 - lift(18), bed - lift(18)],
+        [26, 12, bed - 8, bed],
       ]);
-      if (sneaker) {
-        for (let j = 0; j < 4; j++)
-          oval(0xfff8e7, x, 546 + j * 4, 24 + j * 5, 10, 1.4, 2);
-        for (const s of [-1, 1])
-          shape(id === 51 ? 0xb5a0d9 : 0xffe6ca, [
-            [546, 2, 4, x + s * 13, 0],
-            [570, 2, 4, x + s * 16, 16],
-          ]);
+    }
+    // Use the very same surface for the panels, stripes and laces.
+    function upperPoint(z, t, extra = 0) {
+      let j = 1;
+      while (j < upper.length - 1 && z > upper[j][0]) j++;
+      const prev = upper[j - 1],
+        next = upper[j];
+      const mix = (z - prev[0]) / (next[0] - prev[0]);
+      const value = (k) => (prev[k] || 0) * (1 - mix) + (next[k] || 0) * mix;
+      const rise = value(2);
+      const curve = (n) => Math.sign(n) * Math.abs(n) ** 0.78;
+      return [
+        value(3) + (value(1) + extra) * curve(sin(t)),
+        bed - lift(z) - rise / 2 - (rise / 2 + extra) * curve(cos(t)),
+        z,
+      ];
+    }
+    mesh(leather, upper.length - 1, 36, (j, u) =>
+      upperPoint(upper[j][0], u * PI * 2),
+    );
+    if (trainer) {
+      const trim = id === 52 ? 0xffe9cc : 0xbea6dc;
+      for (let j = 0; j < 4; j++) {
+        mesh(0xfffcf2, 4, 20, (k, u) =>
+          upperPoint(10 + j * 4.8 + k * 0.52 + u * 1.6, (u - 0.5) * 1.34, 1.1),
+        );
       }
-      if (id === 55) oval(0x4d1322, x, 555, 25, 14, 4, 6);
-      if (id === 56)
-        for (const s of [-1, 1]) oval(0xe39593, x + s * 5, 558, 35, 6, 3, 3);
-      if (id === 58)
-        shape(leather, [
-          [533, 11, 14, x],
-          [539, 11, 14, x],
-        ]);
+      for (const s of [-1, 1])
+        for (const z of [-3, 3]) {
+          mesh(trim, 5, 16, (j, u) =>
+            upperPoint(z + u * 10 + j * 0.61, s * (0.8 + u * 1.53), 0.7),
+          );
+        }
+      mesh(trim, 5, 32, (j, u) =>
+        upperPoint(-13 + j * 1.05, (u - 0.5) * 3, 0.8),
+      );
+    }
+    if (id === 55)
+      mesh(0x4b1224, 5, 28, (j, u) =>
+        upperPoint(18 + j * 1.1, (u - 0.5) * 4, 0.8),
+      );
+    if (id === 56) {
+      for (const s of [-1, 1])
+        detail(0xe49d99, s * 4, bed - 12, 30, 4.4, 1.8, 2.4);
+      detail(gold, 0, bed - 12, 30, 1.6, 2, 2);
+    }
+    if (wedge) {
+      cuff(leather, 535, 11, 13, 4);
+      detail(gold, 11, 537, 2, 1.6, 3, 4);
     }
   }
 
+  // Project a soft contact shadow onto the floor under each rotating sole.
+  function groundShadow(side) {
+    const scale = shoeZoom ? 7 : h / 600;
+    const [cx, cy] = project(side * 32.5, 580, 14, 1);
+    const turn = angle + side * 0.105;
+    const radius = shoeZoom ? 40 : 20 + 17 * Math.abs(sin(turn));
+    const height = shoeZoom ? 18 : 4;
+    for (
+      let y = Math.max(0, Math.floor(cy - height * scale));
+      y < Math.min(h, cy + height * scale);
+      y++
+    ) {
+      for (
+        let x = Math.max(0, Math.floor(cx - radius * scale));
+        x < Math.min(w, cx + radius * scale);
+        x++
+      ) {
+        const dx = (x - cx) / scale;
+        const dz = (y - cy) / scale / 0.42;
+        const distance = shoeZoom
+          ? ((dx * cos(turn) - dz * sin(turn)) / 21) ** 2 +
+            ((dx * sin(turn) + dz * cos(turn)) / 40) ** 2
+          : (dx / radius) ** 2 + ((y - cy) / scale / height) ** 2;
+        if (distance >= 1) continue;
+        const i = (y * w + x) * 4;
+        frame.data[i] = 61;
+        frame.data[i + 1] = 31;
+        frame.data[i + 2] = 60;
+        frame.data[i + 3] = Math.max(
+          frame.data[i + 3],
+          94 * (1 - distance) ** 2,
+        );
+      }
+    }
+  }
   function draw() {
     pending = false;
     depth.fill(-Infinity);
     frame.data.fill(0);
+    groundShadow(-1);
+    groundShadow(1);
     const { top, bottom, layer } = selection;
     const skin = skinTones[tone],
       hair = 0x392332,
@@ -445,7 +761,7 @@
           [393, 13, 13, x],
           [438, 15, 16, x + side * 3, -3],
           [525, 8, 10, foot],
-          [553, 9, 11, foot],
+          [535, 8.55, 10, foot],
         ]);
       if (!skirt) {
         const wide = [5, 6, 19, 35, 36].includes(bottom);
