@@ -51,8 +51,13 @@
         item.quantity < 1
       )
         return;
+      const shade =
+        Number.isInteger(item.shade) && product(item.id).colors[item.shade]
+          ? item.shade
+          : 0;
       const existing = valid.find(
-        (row) => row.id === item.id && row.size === item.size,
+        (row) =>
+          row.id === item.id && row.size === item.size && row.shade === shade,
       );
       if (existing)
         existing.quantity = Math.min(LIMIT, existing.quantity + item.quantity);
@@ -60,6 +65,7 @@
         valid.push({
           id: item.id,
           size: item.size,
+          shade,
           quantity: Math.min(LIMIT, item.quantity),
         });
     });
@@ -119,22 +125,105 @@
       return "Please choose a size for each selected piece.";
     const next = cart.map((row) => ({ ...row }));
     for (const item of items) {
+      const shade = item.shade || 0;
       const existing = next.find(
-        (row) => row.id === item.id && row.size === item.size,
+        (row) =>
+          row.id === item.id && row.size === item.size && row.shade === shade,
       );
       if (existing?.quantity >= LIMIT)
         return `${product(item.id).name} in ${item.size} has reached the demo limit of ${LIMIT}. Nothing was added.`;
       if (existing) existing.quantity++;
-      else next.push({ id: item.id, size: item.size, quantity: 1 });
+      else next.push({ id: item.id, size: item.size, shade, quantity: 1 });
     }
     cart = next;
     saveState();
     return "";
   }
 
+  // Build a color filter only when a visitor selects that shade.
+  const filters = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  filters.setAttribute("width", 0);
+  filters.setAttribute("height", 0);
+  filters.setAttribute("aria-hidden", "true");
+  filters.style.position = "absolute";
+  document.body.append(filters);
+  function finish(p, index = 0) {
+    if (!index) return "";
+    const id = "finish-" + p.id + "-" + index;
+    if (!document.getElementById(id)) {
+      const table = window.LunaData.tintTable(p, index);
+      const filter = document.createElementNS(filters.namespaceURI, "filter");
+      filter.id = id;
+      filter.setAttribute("color-interpolation-filters", "sRGB");
+      filter.innerHTML = `<feColorMatrix type="matrix" values=".3 .59 .11 0 0 .3 .59 .11 0 0 .3 .59 .11 0 0 0 0 0 1 0"/><feComponentTransfer>${["R", "G", "B"].map((channel, i) => `<feFunc${channel} type="table" tableValues="${table[i].map((n) => (n / 255).toFixed(3)).join(" ")}"/>`).join("")}</feComponentTransfer>`;
+      filters.append(filter);
+    }
+    return "url(#" + id + ")";
+  }
+  const chosenColors = new Map();
+  const choice = (p) => chosenColors.get(p.id) || 0;
+  function swatches(p, index = 0) {
+    return `<div class="swatches" role="group" aria-label="Color for ${escape(p.name)}">${p.colors.map((c, i) => `<button type="button" data-shade="${i}" data-item="${p.id}" aria-pressed="${i === index}" title="${escape(c.name)}" aria-label="${escape(c.name)}" style="--shade:#${c.hex}"></button>`).join("")}</div>`;
+  }
+  function previewLink(p, index) {
+    const key = p.category === "Footwear" ? "shoes" : "headwear";
+    return (
+      "lookbook.html?" +
+      key +
+      "=" +
+      p.id +
+      (index ? "&shade=" + index : "") +
+      "#studio"
+    );
+  }
+  function changeColor(target) {
+    const p = product(target.dataset.item);
+    const index = Number(target.dataset.shade);
+    const slot = target.closest(".outfit-slot");
+    if (slot) {
+      const key = slot.querySelector("[data-outfit-product]").dataset
+        .outfitProduct;
+      if (
+        key === "headwear" &&
+        $("#shoe-view").getAttribute("aria-pressed") === "true"
+      )
+        $("#shoe-view").click();
+      outfit[key].shade = index;
+      renderBuilder();
+      $("#outfit-" + key)
+        .closest(".outfit-slot")
+        .querySelector('[data-shade="' + index + '"]')
+        .focus({ preventScroll: true });
+      return;
+    }
+    chosenColors.set(p.id, index);
+    const active = Object.values(outfit).find((row) => row.id === p.id);
+    if (active) {
+      active.shade = index;
+      renderBuilder();
+    }
+    for (const group of $$(".product-card, #product-details")) {
+      if (!group.querySelector('[data-item="' + p.id + '"]')) continue;
+      group
+        .querySelectorAll("[data-shade]")
+        .forEach((btn) =>
+          btn.setAttribute(
+            "aria-pressed",
+            String(Number(btn.dataset.shade) === index),
+          ),
+        );
+      const img = group.querySelector("img");
+      img.style.filter = finish(p, index);
+      img.alt = p.name + " in " + p.colors[index].name;
+      group.querySelector(".shade-name").textContent = p.colors[index].name;
+      const link = group.querySelector(".try-color");
+      if (link) link.href = previewLink(p, index);
+    }
+  }
+
   function card(p) {
     const saved = favorites.has(p.id);
-    return `<article class="product-card"><div class="product-photo"><button class="photo-link" data-product="${p.id}" aria-label="View ${escape(p.name)}"><img src="${p.image}" alt="${escape(p.name)} in ${escape(p.color.toLowerCase())}" width="600" height="800" loading="lazy"></button>${p.isNew ? '<span class="product-badge">NEW</span>' : ""}<button class="favorite-button ${saved ? "saved" : ""}" data-favorite="${p.id}" aria-label="${saved ? "Remove" : "Save"} ${escape(p.name)} ${saved ? "from" : "to"} favorites" aria-pressed="${saved}">${saved ? "♥" : "♡"}</button><button class="quick-view" data-product="${p.id}">Discover this piece</button></div><div class="product-info"><h3 class="product-name"><button data-product="${p.id}">${escape(p.name)}</button></h3><div class="product-meta"><p>${escape(p.color)}</p><span class="price">${money(p.price)}</span></div></div></article>`;
+    return `<article class="product-card"><div class="product-photo"><button class="photo-link" data-product="${p.id}" aria-label="View ${escape(p.name)}"><img src="${p.image}" style="filter:${finish(p, choice(p))}" alt="${escape(p.name)} in ${escape(p.colors[choice(p)].name)}" width="600" height="800" loading="lazy"></button>${p.isNew ? '<span class="product-badge">NEW</span>' : ""}<button class="favorite-button ${saved ? "saved" : ""}" data-favorite="${p.id}" aria-label="${saved ? "Remove" : "Save"} ${escape(p.name)} ${saved ? "from" : "to"} favorites" aria-pressed="${saved}">${saved ? "♥" : "♡"}</button><button class="quick-view" data-product="${p.id}">Discover this piece</button></div><div class="product-info"><h3 class="product-name"><button data-product="${p.id}">${escape(p.name)}</button></h3><div class="product-meta"><p class="shade-name">${escape(p.colors[choice(p)].name)}</p><span class="price">${money(p.price)}</span></div>${swatches(p, choice(p))}</div></article>`;
   }
 
   // Shop filters combine; they never silently override each other.
@@ -152,10 +241,16 @@
         (!$("#new-only").checked || p.isNew) &&
         (!$("#favorites-only").checked || favorites.has(p.id)) &&
         p.price <= max &&
-        `${p.name} ${p.color} ${p.category} ${p.type} ${p.category === "Footwear" ? "shoes" : ""}`
+        `${p.name} ${p.colors.map((c) => c.name).join(" ")} ${p.category} ${p.type} ${p.category === "Footwear" ? "shoes" : p.category === "Headwear" ? "hats" : ""}`
           .toLowerCase()
           .includes(query),
     );
+    // Pick the matching swatch when a visitor searches for a color.
+    if (query.length >= 3)
+      for (const p of visible) {
+        const match = p.colors.findIndex((c) => c.name.toLowerCase() === query);
+        if (match >= 0) chosenColors.set(p.id, match);
+      }
     const sort = $("#sort").value;
     if (sort === "low") visible.sort((a, b) => a.price - b.price);
     if (sort === "high") visible.sort((a, b) => b.price - a.price);
@@ -208,9 +303,15 @@
     });
     const params = new URLSearchParams(location.search);
     if (
-      ["Tops", "Bottoms", "Dresses", "Layers", "Footwear", ...types].includes(
-        params.get("category"),
-      )
+      [
+        "Tops",
+        "Bottoms",
+        "Dresses",
+        "Layers",
+        "Footwear",
+        "Headwear",
+        ...types,
+      ].includes(params.get("category"))
     )
       category = params.get("category");
     $("#new-only").checked = params.get("view") === "new";
@@ -250,7 +351,7 @@
       <div class="receipt-list">${items
         .map((item) => {
           const p = product(item.id);
-          return `<div><img src="${p.image}" alt=""><p>${escape(p.name)}<small>${escape(p.color)} · Size ${item.size}</small></p><strong>${money(p.price)}</strong></div>`;
+          return `<div><img src="${p.image}" style="filter:${finish(p, item.shade)}" alt=""><p>${escape(p.name)}<small>${escape(p.colors[item.shade || 0].name)} · ${item.size}</small></p><strong>${money(p.price)}</strong></div>`;
         })
         .join("")}</div>
       <div class="receipt-total">Bag total <strong>${money(total)}</strong></div>
@@ -300,33 +401,36 @@
     if (!p) return;
     if (!$("#product-dialog").open) detailOrigin = document.activeElement;
     const footwear = p.category === "Footwear";
+    const hat = p.category === "Headwear";
     const related = [
       ...products.filter((x) => x.category === p.category && x.id !== p.id),
       ...products.filter((x) => x.category !== p.category),
     ].slice(0, 3);
     $("#product-details").innerHTML =
-      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" alt="${escape(p.name)} in ${escape(p.color)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color: ${escape(p.color)}</p><form id="add-form"><fieldset class="sizes"><legend>Choose your ${footwear ? "EU shoe " : ""}size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div>${footwear ? `<a class="text-link" href="lookbook.html?shoes=${p.id}#studio">Preview this pair in 3D ↗</a>` : ""}<div class="product-facts">${
-        footwear
-          ? "<details><summary>Size guide · EU 36–41</summary><p>Choose your usual European shoe size. Sizes are illustrative for this school project.</p></details>"
-          : `<details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
-              .map(
-                (row) =>
-                  `<tr><th scope="row">${row[0]}</th>${row
-                    .slice(1)
-                    .map((n) => `<td>${n}</td>`)
-                    .join("")}</tr>`,
-              )
-              .join("")}</tbody></table></details>`
+      `<div class="detail-image-wrap"><img class="detail-image" src="${p.image}" style="filter:${finish(p, choice(p))}" alt="${escape(p.name)} in ${escape(p.colors[choice(p)].name)}"></div><div class="detail-copy"><p class="eyebrow">LUNA WEAR / ${p.type.toUpperCase()}</p><h2 id="detail-title">${escape(p.name)}</h2><p class="detail-price">${money(p.price)}</p><p class="detail-description">${escape(p.description)}</p><p class="detail-color">Color · <span class="shade-name" aria-live="polite">${escape(p.colors[choice(p)].name)}</span></p>${swatches(p, choice(p))}<form id="add-form"><fieldset class="sizes"><legend>Choose your ${footwear ? "EU shoe " : ""}size</legend>${p.sizes.map((size) => `<label class="size-option"><input type="radio" name="size" value="${size}" ${hat ? "checked" : ""} required><span>${size}</span></label>`).join("")}</fieldset><button class="button dark" type="submit">Add to bag</button></form><div id="add-status" class="detail-status" role="status"></div>${footwear || hat ? `<a class="text-link try-color" href="${previewLink(p, choice(p))}">Preview ${hat ? "this hat" : "this pair"} in 3D ↗</a>` : ""}<div class="product-facts">${
+        hat
+          ? "<details><summary>One size</summary><p>One size for the demo model.</p></details>"
+          : footwear
+            ? "<details><summary>Size guide · EU 36–41</summary><p>Choose your usual European shoe size. Sizes are illustrative for this school project.</p></details>"
+            : `<details><summary>Size guide · XS–XL</summary><p>Illustrative body measurements in centimeters, not measurements of the photographed garments.</p><table class="size-table"><caption class="fine-print">Demonstration size chart (cm)</caption><thead><tr><th scope="col">Size</th><th scope="col">Chest</th><th scope="col">Waist</th><th scope="col">Hips</th></tr></thead><tbody>${measurements
+                .map(
+                  (row) =>
+                    `<tr><th scope="row">${row[0]}</th>${row
+                      .slice(1)
+                      .map((n) => `<td>${n}</td>`)
+                      .join("")}</tr>`,
+                )
+                .join("")}</tbody></table></details>`
       }<details><summary>Fit, material & care</summary><p>${escape(p.fit)}</p><p>Illustrative material: ${escape(p.fabric)}.</p><p>${escape(p.care)}</p></details></div><p class="detail-note">Imaginary product · AI-generated product image · No real orders.</p><div class="related-products"><h3>A few more you might love</h3><div class="related-list">${related.map((x) => `<button data-product="${x.id}"><img src="${x.image}" alt="${escape(x.name)}" loading="lazy">${escape(x.name)}</button>`).join("")}</div></div></div>`;
     $("#add-form").addEventListener("submit", (event) => {
       event.preventDefault();
       const size = new FormData(event.currentTarget).get("size");
-      const error = addItems([{ id: p.id, size }]);
+      const error = addItems([{ id: p.id, size, shade: choice(p) }]);
       if (error) {
         $("#add-status").textContent = error;
         return;
       }
-      confirmAddition([{ id: p.id, size }]);
+      confirmAddition([{ id: p.id, size, shade: choice(p) }]);
     });
     openDialog("product-dialog");
     $("#product-dialog").scrollTop = 0;
@@ -348,7 +452,7 @@
     $("#cart-items").innerHTML = cart
       .map((item, index) => {
         const p = product(item.id);
-        return `<article class="cart-item"><img src="${p.image}" alt="${escape(p.name)}"><div><h3>${escape(p.name)}</h3><p>Size ${item.size} · ${money(p.price)}</p><div class="cart-controls"><button class="quantity-button" data-quantity="${index}" data-change="-1" aria-label="Decrease ${escape(p.name)}, size ${item.size}" ${item.quantity === 1 ? "disabled" : ""}>−</button><span aria-label="Quantity">${item.quantity}</span><button class="quantity-button" data-quantity="${index}" data-change="1" aria-label="Increase ${escape(p.name)}, size ${item.size}" ${item.quantity === LIMIT ? "disabled" : ""}>+</button><button class="remove-item" data-remove="${index}" aria-label="Remove ${escape(p.name)}, size ${item.size}">Remove</button></div></div></article>`;
+        return `<article class="cart-item"><img style="filter:${finish(p, item.shade)}" src="${p.image}" alt="${escape(p.name)}"><div><h3>${escape(p.name)}</h3><p>${escape(p.colors[item.shade || 0].name)} · ${item.size} · ${money(p.price)}</p><div class="cart-controls"><button class="quantity-button" data-quantity="${index}" data-change="-1" aria-label="Decrease ${escape(p.name)}, size ${item.size}" ${item.quantity === 1 ? "disabled" : ""}>−</button><span aria-label="Quantity">${item.quantity}</span><button class="quantity-button" data-quantity="${index}" data-change="1" aria-label="Increase ${escape(p.name)}, size ${item.size}" ${item.quantity === LIMIT ? "disabled" : ""}>+</button><button class="remove-item" data-remove="${index}" aria-label="Remove ${escape(p.name)}, size ${item.size}">Remove</button></div></div></article>`;
       })
       .join("");
     const total = cart.reduce(
@@ -383,12 +487,19 @@
     { key: "bottom", label: "The bottoms", category: "Bottoms" },
     { key: "layer", label: "The layer", category: "Layers", optional: true },
     { key: "shoes", label: "The shoes", category: "Footwear", optional: true },
+    {
+      key: "headwear",
+      label: "Headwear",
+      category: "Headwear",
+      optional: true,
+    },
   ];
   let outfit = {
     top: { id: null, size: "" },
     bottom: { id: null, size: "" },
     layer: { id: null, size: "" },
     shoes: { id: null, size: "" },
+    headwear: { id: null, size: "" },
   };
   function outfitMessage(message) {
     $("#outfit-status").textContent = message;
@@ -399,7 +510,7 @@
       .map((slot) => {
         const selected = outfit[slot.key],
           p = product(selected.id);
-        return `<article class="outfit-slot"><div class="slot-heading"><h3>${slot.label}</h3><span>${slot.optional ? "Optional finishing touch" : "Your essential piece"}</span></div><div class="slot-preview">${p ? `<img src="${p.image}" alt="${escape(p.name)}"><span class="slot-price">${money(p.price)}</span>` : `<div class="slot-placeholder"><span>✧</span>${slot.optional ? "A little extra lovely" : "Your next favorite goes here"}</div>`}</div><label for="outfit-${slot.key}">Choose ${slot.key === "shoes" ? "shoes" : slot.key === "bottom" ? "bottoms" : `a ${slot.key}`}</label><select id="outfit-${slot.key}" data-outfit-product="${slot.key}"><option value="">${slot.optional ? "No " + slot.key + " for now" : "Choose a piece"}</option>${products
+        return `<article class="outfit-slot"><div class="slot-heading"><h3>${slot.label}</h3><span>${slot.optional ? "Optional finishing touch" : "Your essential piece"}</span></div><div class="slot-preview">${p ? `<img src="${p.image}" style="filter:${finish(p, selected.shade)}" alt="${escape(p.name)}"><span class="slot-price">${money(p.price)}</span>` : `<div class="slot-placeholder"><span>✧</span>${slot.optional ? "A little extra lovely" : "Your next favorite goes here"}</div>`}</div><label for="outfit-${slot.key}">Choose ${slot.key === "headwear" ? "a hat" : slot.key === "shoes" ? "shoes" : slot.key === "bottom" ? "bottoms" : `a ${slot.key}`}</label><select id="outfit-${slot.key}" data-outfit-product="${slot.key}"><option value="">${slot.optional ? "No " + slot.key + " for now" : "Choose a piece"}</option>${products
           .filter((x) => x.category === slot.category)
           .map(
             (x) =>
@@ -407,7 +518,7 @@
           )
           .join(
             "",
-          )}</select><label for="size-${slot.key}">Size${slot.key === "shoes" ? " (EU)" : slot.optional ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select><div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.optional ? `<button class="text-button" data-remove-${slot.key}>Remove ${slot.key}</button>` : ""}` : ""}</div></article>`;
+          )}</select><label for="size-${slot.key}">Size${slot.key === "shoes" ? " (EU)" : slot.optional ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select>${p ? `<div class="slot-color">${swatches(p, selected.shade || 0)}<small>${escape(p.colors[selected.shade || 0].name)}</small></div>` : ""}<div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.optional ? `<button class="text-button" data-remove-${slot.key}>Remove ${slot.key}</button>` : ""}` : ""}</div></article>`;
       })
       .join("");
     updateBuilder();
@@ -438,6 +549,7 @@
       bottom: { id: null, size: "" },
       layer: { id: null, size: "" },
       shoes: { id: null, size: "" },
+      headwear: { id: null, size: "" },
     };
     look.items.forEach((id) => {
       const slot = slots.find((s) => s.category === product(id).category);
@@ -457,17 +569,30 @@
     const initialLook = new URLSearchParams(location.search).get("look");
     loadLook(initialLook || "city-stroll");
     // Product links can open a specific pair in the studio.
-    const pair = product(new URLSearchParams(location.search).get("shoes"));
+    const params = new URLSearchParams(location.search);
+    const pair = product(params.get("shoes"));
+    const hat = product(params.get("headwear"));
+    const shade = [1, 2, 3].includes(Number(params.get("shade")))
+      ? Number(params.get("shade"))
+      : 0;
     if (pair?.category === "Footwear") {
-      outfit.shoes = { id: pair.id, size: "" };
+      outfit.shoes = { id: pair.id, size: "", shade };
       renderBuilder();
       $("#shoe-view").click();
+    }
+    if (hat?.category === "Headwear") {
+      outfit.headwear = { id: hat.id, size: "One size", shade };
+      renderBuilder();
+      $("#hat-view").click();
     }
     $("#outfit-builder").addEventListener("change", (event) => {
       const key = event.target.dataset.outfitProduct;
       const sizeKey = event.target.dataset.outfitSize;
       if (key) {
-        outfit[key] = { id: Number(event.target.value) || null, size: "" };
+        outfit[key] = {
+          id: Number(event.target.value) || null,
+          size: key === "headwear" && event.target.value ? "One size" : "",
+        };
         renderBuilder();
         $(`#outfit-${key}`).focus({ preventScroll: true });
       }
@@ -482,7 +607,10 @@
           (p) => p.category === slot.category && p.id !== outfit[slot.key].id,
         );
         const chosen = options[Math.floor(Math.random() * options.length)];
-        outfit[slot.key] = { id: chosen.id, size: "" };
+        outfit[slot.key] = {
+          id: chosen.id,
+          size: slot.key === "headwear" ? "One size" : "",
+        };
       }
       renderBuilder();
     };
@@ -492,6 +620,7 @@
         bottom: { id: null, size: "" },
         layer: { id: null, size: "" },
         shoes: { id: null, size: "" },
+        headwear: { id: null, size: "" },
       };
       renderBuilder();
       $("#outfit-top").focus({ preventScroll: true });
@@ -512,7 +641,26 @@
   document.addEventListener("click", (event) => {
     const target = event.target.closest("button,a");
     if (!target) return;
-    if (target.dataset.product) showProduct(target.dataset.product);
+    if (target.hasAttribute("data-shade")) {
+      changeColor(target);
+      return;
+    }
+    if (target.dataset.product) {
+      const slot = target.closest(".outfit-slot");
+      if (slot)
+        chosenColors.set(
+          Number(target.dataset.product),
+          outfit[
+            slot.querySelector("[data-outfit-product]").dataset.outfitProduct
+          ].shade || 0,
+        );
+      showProduct(target.dataset.product);
+    }
+    if (target.hasAttribute("data-remove-headwear")) {
+      outfit.headwear = { id: null, size: "" };
+      renderBuilder();
+      $("#outfit-headwear").focus({ preventScroll: true });
+    }
     if (target.dataset.favorite) {
       const id = Number(target.dataset.favorite);
       favorites.has(id) ? favorites.delete(id) : favorites.add(id);

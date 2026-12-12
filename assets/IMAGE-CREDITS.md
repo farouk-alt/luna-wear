@@ -49,3 +49,6 @@ piece-1.png, piece-2.png, piece-3.png, piece-4.png, piece-5.png, piece-6.png, pi
 
 
 The updated studio images and the footwear collection were generated using OpenAI ImageGen. Footwear files include piece-49.png, piece-50.png, piece-51.png, piece-52.png, piece-53.png, piece-54.png, piece-55.png, piece-56.png, piece-57.png, piece-58.png, piece-59.png, piece-60.png.
+
+Headwear generated with OpenAI ImageGen for this project. Alternate colors are browser previews.
+piece-61.png, piece-62.png, piece-63.png, piece-64.png, piece-65.png, piece-66.png

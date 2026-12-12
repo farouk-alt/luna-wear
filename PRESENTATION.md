@@ -18,7 +18,7 @@ It has four pages: Home, Shop, Lookbook, and About & Contact. It is a school dem
 ## Features to show
 
 - A custom moon logo and shared navigation with a mobile menu.
-- 60 products across 29 types, divided into tops, bottoms, dresses, layers and footwear.
+- 66 products across 35 types, divided into tops, bottoms, dresses, layers, footwear and headwear.
 - Search, combined category and price filters, new arrivals, favorites and sorting.
 - Product details, MAD prices, size selection, a demonstration size guide and related pieces.
 - A shopping bag with quantity controls, removal and an automatically calculated total.
@@ -45,7 +45,7 @@ The `filter()` method decides which products to show. Sorting changes their orde
 
 ### How the outfit builder works
 
-The styling board contains a top, bottoms, an optional layer and optional shoes. Each slot remembers a product ID and a size. JavaScript calculates the total from the same product catalog used by the Shop page.
+The styling board contains a top, bottoms, an optional layer, shoes and headwear. Each slot remembers a product ID and a size. JavaScript calculates the total from the same product catalog used by the Shop page.
 
 The Add Outfit button becomes available only when the required pieces and all sizes are selected. Before adding anything, the code checks every piece against the quantity limit. If one piece would exceed the limit, the complete action is rejected, so the bag never contains half an outfit by mistake.
 
@@ -73,13 +73,13 @@ Hello everyone. Today I am presenting Luna Wear, a fictional clothing website wi
 
 My goal was to create a modern boutique that is attractive, easy to understand and interactive. I chose lavender, soft pink, cream and charcoal for the visual identity, and a moon symbol for the logo.
 
-The website has four pages. Home introduces the collection. Shop presents sixty clothing and footwear products. In the Lookbook I can choose clothes, turn a 3D character and see the colors together. A popup shows what I put in the bag. The last page explains the brand idea and contains questions and a demonstration contact form.
+The website has four pages. Home introduces the collection. Shop presents sixty-six products. In the Lookbook I can choose clothes, turn a 3D character and see the colors together. A popup shows what I put in the bag. The last page explains the brand idea and contains questions and a demonstration contact form.
 
 I used three technologies. HTML gives the pages their structure. CSS controls the design and makes it adapt to different screen sizes. JavaScript makes the shopping features work.
 
 Visitors can search for clothes, filter by category or price, and save favorites. When they select a product and a size, they can add it to a shopping bag. Changing the quantity updates the total in Moroccan dirhams.
 
-My favorite feature is Build an Outfit. Visitors choose a top, bottoms, an optional layer and optional shoes. They select a size for each piece and can add the whole look to the bag. JavaScript checks the complete outfit before adding it.
+My favorite feature is Build an Outfit. Visitors choose a top, bottoms, an optional layer, shoes and headwear. They select a size for each piece and can add the whole look to the bag. JavaScript checks the complete outfit before adding it.
 
 The project does not need a database. Product information is stored in a JavaScript array, and the browser can remember the bag and favorites. The garment images are AI-generated. The fashion photographs are stored locally, with their sources listed in the credits.
 
@@ -111,4 +111,8 @@ Thank you for listening.
 
 HTML provides a canvas, like a blank drawing board. JavaScript builds a character from rings of points in three dimensions. It connects the points into triangles, turns them when I drag and draws the nearest surfaces. Selecting a garment changes the shapes and colors. The model is a styling illustration. It cannot predict how a real size fits.
 
-For the live demo, open the Lookbook, try **Surprise me**, rotate the model, choose four sizes and add the outfit. The popup shows the new items and the bag total.
+For the live demo, open the Lookbook, try **Surprise me**, rotate the model, choose four sizes and a one-size hat and add the outfit. The popup shows the new items and the bag total.
+
+## Color choices
+
+Each product offers its original color and three simulated finishes. Tap a swatch to change the preview. JavaScript uses the same color tables for the image filters and studio fabrics. The bag remembers the product, size and color together. Hats come in one size. The 3D views approximate the designs and colors.

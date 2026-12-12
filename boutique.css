@@ -2561,3 +2561,140 @@ summary:focus-visible {
   bottom: 8%;
   background: linear-gradient(35deg, #e1d1ff, #fff7fc, #ffe5f4);
 }
+
+/* Color choices use the same controls on cards, product sheets and outfits. */
+.swatches {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+}
+.swatches button {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid transparent;
+  transition:
+    transform 0.2s,
+    border-color 0.2s;
+}
+.swatches button:before {
+  content: "";
+  width: 21px;
+  height: 21px;
+  border-radius: 50%;
+  background: var(--shade);
+  border: 1px solid #30223924;
+}
+.swatches button:hover {
+  transform: translateY(-2px);
+}
+.swatches button[aria-pressed="true"] {
+  border-color: #533367;
+}
+.detail-copy .swatches button {
+  width: 40px;
+  height: 40px;
+}
+.detail-copy .swatches button:before {
+  width: 31px;
+  height: 31px;
+}
+.detail-color {
+  margin-bottom: 6px;
+}
+.try-color {
+  display: inline-block;
+  margin: 14px 0;
+}
+.slot-color {
+  grid-column: 2/4;
+  grid-row: 4;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.slot-color small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.studio-layout .slot-tools {
+  grid-row: 5;
+}
+.studio-layout .slot-preview {
+  grid-row: 1/6;
+}
+.studio-layout .outfit-slot {
+  grid-template-rows: auto auto auto auto auto;
+}
+.studio-layout .slot-tools {
+  margin-top: 4px;
+}
+.detail-copy .size-option span {
+  white-space: nowrap;
+  width: auto;
+  padding-inline: 10px;
+}
+@media (max-width: 600px) {
+  .product-card .swatches {
+    gap: 1px;
+  }
+  .product-card .swatches button {
+    width: 27px;
+    height: 27px;
+  }
+  .product-card .swatches button:before {
+    width: 18px;
+    height: 18px;
+  }
+  .slot-color {
+    gap: 3px;
+  }
+  .slot-color .swatches {
+    gap: 1px;
+  }
+  .slot-color small {
+    font-size: 11px;
+  }
+}
+
+#hat-view,
+.turntable #shoe-view {
+  font: 13px Arial;
+  padding: 0 9px;
+  white-space: nowrap;
+  border-radius: 40px;
+}
+#hat-view[aria-pressed="true"] {
+  color: #412553;
+  background: var(--lavender);
+}
+.runway:has(#hat-view[aria-pressed="true"]):after,
+.runway:has(#hat-view[aria-pressed="true"]) .stage-type {
+  display: none;
+}
+.runway:has(#hat-view[aria-pressed="true"]) #model {
+  top: 0;
+  height: 100%;
+  object-position: center top;
+}
+@media (max-width: 400px) {
+  .turntable button {
+    min-width: 35px;
+  }
+  .turntable {
+    gap: 1px;
+    padding-inline: 4px;
+  }
+}
+
+.runway:has(#hat-view[aria-pressed="true"]) .drag-note {
+  display: none;
+}

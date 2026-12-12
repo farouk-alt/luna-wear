@@ -28,6 +28,17 @@
   // Read the same local image used by the shop. Each row records the
   // first and last fabric pixel, leaving out the white studio background.
   const fabrics = new Map();
+  const variantColor = {},
+    tint = {};
+  function applyColors(outfit) {
+    for (const row of Object.values(outfit)) {
+      if (!row.id) continue;
+      const p = window.LunaData.products.find((p) => p.id === row.id);
+      const index = row.shade || 0;
+      variantColor[p.id] = parseInt(p.colors[index].hex, 16);
+      tint[p.id] = index ? window.LunaData.tintTable(p, index) : null;
+    }
+  }
   function loadFabric(id) {
     if (!id || id > 48 || fabrics.has(id) || !window.Image) return;
     fabrics.set(id, null);
@@ -137,11 +148,32 @@
       g = pixels[i + 1],
       b = pixels[i + 2];
     if (Math.min(r, g, b) > 244) return base;
+    if (tint[id]) {
+      const [red, green, blue] = tint[id],
+        l = Math.round(0.3 * r + 0.59 * g + 0.11 * b);
+      return (red[l] << 16) | (green[l] << 8) | blue[l];
+    }
     return (r << 16) | (g << 8) | b;
   }
-  let shoeZoom = false;
+  let shoeZoom = false,
+    hatZoom = false;
+  const hatButton = document.getElementById?.("hat-view");
+  if (hatButton)
+    hatButton.onclick = () => {
+      if (shoeZoom) zoomButton.onclick();
+      hatZoom = !hatZoom;
+      hatButton.textContent = hatZoom ? "Full look" : "Hat";
+      hatButton.setAttribute("aria-pressed", String(hatZoom));
+      hatButton.setAttribute(
+        "aria-label",
+        hatZoom ? "Show full look" : "Zoom in on headwear",
+      );
+      angle = hatZoom ? -0.46 : -0.12;
+      refresh();
+    };
   const zoomButton = document.querySelector("#shoe-view");
   zoomButton.onclick = () => {
+    if (hatZoom) hatButton.onclick();
     shoeZoom = !shoeZoom;
     zoomButton.textContent = shoeZoom ? "Full look" : "Shoes";
     zoomButton.setAttribute("aria-pressed", String(shoeZoom));
@@ -155,13 +187,14 @@
   };
   // On tall screens extend the view up the legs instead of leaving a gap.
   function fitCamera() {
-    const width = shoeZoom ? 1000 : 480;
+    const width = shoeZoom || hatZoom ? 1000 : 480;
     const ratio = canvas.clientWidth
       ? canvas.clientHeight / canvas.clientWidth
       : 1.2;
-    const height = shoeZoom
-      ? Math.min(2100, Math.max(1200, Math.ceil(width * ratio)))
-      : 1200;
+    const height =
+      shoeZoom || hatZoom
+        ? Math.min(2100, Math.max(1200, Math.ceil(width * ratio)))
+        : 1200;
     if (width === w && height === h) return;
     w = canvas.width = width;
     h = canvas.height = height;
@@ -215,14 +248,22 @@
   }
   // Ring format: height from top, half-width, depth radius, center X and Z.
   function shape(color, rows, gap = 0, pleats = 0, sleeve = false) {
+    if (hatZoom && rows.every((row) => row[0] > 420)) return;
     if (shoeZoom && rows.every((row) => row[0] < 245)) return;
     surface = fabricFor(color);
+    for (const key of ["top", "bottom", "layer"]) {
+      const id = selection[key];
+      if (id && colors[id] === color && tint[id]) {
+        color = variantColor[id];
+        break;
+      }
+    }
     if (surface && sleeve) {
       surface.sleeve = true;
       surface.start = rows[0][0];
       surface.end = rows[rows.length - 1][0];
     }
-    const steps = pleats ? 96 : 32;
+    const steps = pleats ? 128 : 48;
     let previous;
     rows.forEach(([y, rx, rz, cx = 0, cz = 0], j) => {
       const ring = [];
@@ -231,7 +272,8 @@
       const slope = Math.atan2(down[1] - up[1], down[0] - up[0]);
       for (let i = 0; i <= steps; i++) {
         const t = gap + ((2 * PI - 2 * gap) * i) / steps;
-        const fold = pleats * cos(16 * t);
+        const fold =
+          pleats * cos((selection.headwear === 62 && y < 70 ? 40 : 16) * t);
         const x = cx + (rx + fold) * sin(t),
           z = cz + (rz + fold) * cos(t);
         const nx = sin(t + angle),
@@ -264,6 +306,16 @@
     z += Math.sign(x) * Math.min(1, Math.max(0, (y - 395) / 125)) * 7;
     const across = x * cos(angle) + z * sin(angle);
     const forward = z * cos(angle) - x * sin(angle);
+    if (hatZoom)
+      return [
+        w / 2 + across * 5.55,
+        (y + 32 + forward * 0.09) * 5.55,
+        forward,
+        light,
+        x,
+        y,
+        z,
+      ];
     const scale = shoeZoom ? 6.3 : h / 600;
     return [
       w / 2 + across * scale,
@@ -282,11 +334,7 @@
   // outside of this foot. Mirror it for the other foot and turn it out a little.
   function footwear(center, side, skin, id) {
     surface = null;
-    const leather =
-      [
-        0xb97540, 0x29272a, 0xf6f3f1, 0xe3a4aa, 0x262329, 0xb36d36, 0x672431,
-        0xf4b9b0, 0xc61330, 0xffebcb, 0xcda7e8, 0xad5f30,
-      ][id - 49] || 0xfff9ed;
+    const leather = variantColor[id] || 0xfff9ed;
     const open = [49, 50, 59, 60].includes(id);
     const trainer = !id || id === 51 || id === 52;
     const boot = id === 53 || id === 54;
@@ -349,7 +397,7 @@
             length;
           const light = 0.77 + 0.34 * diffuse;
           const vertex = project(...p, light);
-          if (id === 57 && color === leather) {
+          if ((id === 57 || id === 55) && color === leather) {
             const shine =
               ((-0.33 * (nx * cos(angle) + nz * sin(angle)) -
                 0.51 * ny +
@@ -542,7 +590,7 @@
         ? 0xb7804a
         : 0xdcd8df
       : foam
-        ? 0xa87aca
+        ? darken(leather, 0.76)
         : id === 49 || id === 60
           ? 0x844122
           : 0x2e2224;
@@ -563,7 +611,7 @@
       high ? bed + 1.6 : floor - 0.9,
     );
     sole(
-      open ? (foam ? 0xe0bdf5 : 0xe0aa71) : leather,
+      open ? (foam ? leather : 0xe0aa71) : leather,
       bed - 0.7,
       bed + 0.3,
       0.55,
@@ -590,8 +638,22 @@
         [539, 14, 15, center],
         [high ? 553 : 568, 13, 15, center],
       ]);
-      cuff(id === 54 ? 0x91502a : 0x171519, y, 20.5, 23.5, 2);
-      if (id === 53) detail(0x18171b, 13, 522, 0, 3, 22, 9);
+      cuff(
+        id === 54 ? darken(leather, 0.85) : darken(leather, 0.64),
+        y,
+        20.5,
+        23.5,
+        2,
+      );
+      if (id === 53) {
+        // Elastic side gussets and a pull tab on the Chelsea boots.
+        for (const s of [-1, 1])
+          detail(darken(leather, 0.59), s * 15, 514, -2, 4, 19, 10);
+        detail(darken(leather, 0.74), 0, 491, -21, 4, 8, 2);
+      } else {
+        for (const y of [519, 526, 532])
+          cuff(darken(leather, 0.92), y, 15.2, 17.3, 1.6);
+      }
     } else {
       shape(skin, [
         [529, 8.45, 10, center],
@@ -692,12 +754,16 @@
       } else if (id === 50) {
         for (const z of [12, 24]) {
           band(leather, z, 9, 1);
-          detail(gold, 9, bed - (z === 12 ? 18 : 11), z, 3.7, 2.1, 5.6);
-          detail(leather, 9, bed - (z === 12 ? 19 : 12), z, 2.8, 1.7, 4.4);
+          const y = bed - (z === 12 ? 17 : 11);
+          for (const s of [-1, 1]) {
+            detail(gold, 10, y + s * 3.2, z, 1, 0.85, 5.4);
+            detail(gold, 10, y, z + s * 4.7, 0.85, 3.8, 0.78);
+          }
+          detail(gold, 10.4, y, z, 1, 3.4, 0.54);
         }
       } else if (foam) {
         band(leather, 21, 17);
-        band(0xd9b6f2, 29, 1.4);
+        band(darken(leather, 0.88), 29, 1.4);
       } else {
         for (const s of [-1, 1]) {
           mesh(leather, 20, 12, (j, u) => {
@@ -761,12 +827,25 @@
       upperPoint(upper[j][0], u * PI * 2),
     );
     if (trainer) {
-      const trim = id === 52 ? 0xffe9cc : 0xbea6dc;
-      for (let j = 0; j < 4; j++) {
-        mesh(0xfffcf2, 4, 20, (k, u) =>
-          upperPoint(10 + j * 4.8 + k * 0.52 + u * 1.6, (u - 0.5) * 1.34, 1.1),
-        );
-      }
+      const trim = id === 52 ? 0xffe9cc : tint[id] ? 0xf1ebed : 0xbea6dc;
+      // Layered toe panel, tongue and crossed laces.
+      const panel = darken(leather, id === 52 ? 0.89 : 0.96);
+      mesh(panel, 12, 28, (j, u) =>
+        upperPoint(34 + (10 * j) / 12, (u - 0.5) * 4, 0.58),
+      );
+      mesh(darken(leather, 0.85), 16, 20, (j, u) =>
+        upperPoint(6 + j * 1.6, (u - 0.5) * 1.28, 0.6),
+      );
+      for (let j = 0; j < 4; j++)
+        for (const sign of [-1, 1]) {
+          mesh(0xfffaf2, 3, 18, (k, u) =>
+            upperPoint(
+              7 + j * 4.9 + k * 0.56 + 4 * u,
+              sign * (u - 0.5) * 1.42,
+              1.55 + sign * 0.23,
+            ),
+          );
+        }
       for (const s of [-1, 1])
         for (const z of [-3, 3]) {
           mesh(trim, 5, 16, (j, u) =>
@@ -777,18 +856,54 @@
         upperPoint(-13 + j * 1.05, (u - 0.5) * 3, 0.8),
       );
     }
-    if (id === 55)
-      mesh(0x4b1224, 5, 28, (j, u) =>
-        upperPoint(18 + j * 1.1, (u - 0.5) * 4, 0.8),
+    if (id === 55) {
+      // Penny strap, cut-out and raised apron seam.
+      mesh(darken(leather, 0.82), 8, 30, (j, u) =>
+        upperPoint(15 + j, (u - 0.5) * 3.7, 1.45),
       );
+      mesh(darken(leather, 0.44), 3, 16, (j, u) =>
+        upperPoint(18 + j * 0.6, (u - 0.5) * 0.88, 1.9),
+      );
+      for (const sign of [-1, 1])
+        mesh(darken(leather, 0.69), 4, 30, (j, u) =>
+          upperPoint(
+            17 + 24 * u,
+            sign * (0.91 + 0.025 * j) * (1 - u ** 6),
+            0.84,
+          ),
+        );
+    }
     if (id === 56) {
-      for (const s of [-1, 1])
-        detail(0xe49d99, s * 4, bed - 12, 30, 4.4, 1.8, 2.4);
-      detail(gold, 0, bed - 12, 30, 1.6, 2, 2);
+      // Satin bow with two hollow loops and gold-tipped tails.
+      for (const sign of [-1, 1]) {
+        mesh(darken(leather, 0.83), 24, 10, (j, u) => {
+          const a = (j * PI) / 12;
+          return [
+            sign * (4 + 4 * cos(a)) + 0.66 * sin(2 * PI * u),
+            bed - 12.2 - 1.2 * cos(a) + 0.68 * cos(2 * PI * u),
+            29 + 3 * sin(a),
+          ];
+        });
+        mesh(leather, 12, 10, (j, u) => [
+          sign * j * 0.53 + 0.55 * cos(2 * PI * u),
+          bed - 12 + j * 0.23 + 0.58 * sin(2 * PI * u),
+          29 + j * 0.65,
+        ]);
+        detail(gold, sign * 6.3, bed - 9.4, 37, 0.85, 0.85, 1.4);
+      }
+      detail(darken(leather, 0.8), 0, bed - 12.4, 29, 1.7, 1.7, 2);
     }
     if (wedge) {
+      for (let j = 1; j <= 5; j++)
+        sole(
+          j % 2 ? 0xc49361 : 0xe6bc84,
+          bed + 2.45 * j,
+          bed + 2.45 * j + 0.76,
+          -0.28,
+        );
       cuff(leather, 535, 11, 13, 4);
       detail(gold, 11, 537, 2, 1.6, 3, 4);
+      for (const s of [-1, 1]) detail(leather, s * 9.5, 547, -5, 2, 12, 4);
     }
   }
 
@@ -827,14 +942,156 @@
       }
     }
   }
+  // Each style has a different crown, brim and trim. Remove the bun when
+  // wearing a hat so the hair stays inside the crown during rotation.
+  function drawHat(id) {
+    const fabric = variantColor[id];
+    if (!fabric) return;
+    const seam = darken(fabric, 0.82);
+    if (id === 61) {
+      shape(fabric, [
+        [17, 0, 0],
+        [20, 20, 21],
+        [26, 31, 32],
+        [37, 39, 41],
+        [53, 43, 44],
+        [60, 43, 45],
+      ]);
+      // Top button and panel seams.
+      for (const direction of [-1, 1]) {
+        shape(seam, [
+          [17, 0.5, 0.6],
+          [20, 0.5, 0.6, direction * 11, 18],
+          [26, 0.5, 0.6, direction * 17, 27],
+          [37, 0.5, 0.6, direction * 21.5, 34.5],
+          [53, 0.5, 0.6, direction * 24, 36.8],
+          [60, 0.5, 0.6, direction * 24, 37.6],
+        ]);
+      }
+      oval(fabric, 0, 16, 0, 5, 3, 5);
+      oval(seam, 0, 61, 37, 40, 3, 28);
+      oval(fabric, 0, 59, 37, 40, 3, 28);
+      for (const side of [-1, 1]) oval(seam, side * 23, 34, 30, 2, 2, 2);
+    } else if (id === 62) {
+      shape(
+        fabric,
+        [
+          [7, 0, 0],
+          [10, 19, 20],
+          [19, 32, 33],
+          [32, 41, 41],
+          [47, 44, 45],
+          [60, 43, 45],
+        ],
+        0,
+        0.52,
+      );
+      shape(
+        seam,
+        [
+          [42, 43, 45],
+          [46, 46, 47],
+          [61, 46, 47],
+          [64, 44, 45],
+        ],
+        0,
+        0.58,
+      );
+    } else if (id === 63) {
+      shape(fabric, [
+        [21, 0, 0],
+        [21, 35, 36],
+        [24, 37, 38],
+        [50, 43, 45],
+        [53, 45, 47],
+        [67, 57, 60],
+        [69, 56, 59],
+      ]);
+      for (const y of [53, 59, 64, 67]) {
+        const r = 45 + (y - 53) * 0.86;
+        shape(seam, [
+          [y, r + 1, r + 3],
+          [y + 0.7, r + 1.5, r + 3.5],
+        ]);
+      }
+    } else if (id === 64) {
+      shape(fabric, [
+        [14, 0, 0, 0],
+        [19, 28, 29, -4],
+        [28, 44, 40, -8],
+        [37, 49, 46, -8],
+        [49, 45, 45, -5],
+        [58, 42, 44],
+      ]);
+      shape(seam, [
+        [55, 44, 45],
+        [60, 42, 44],
+      ]);
+      oval(fabric, -1, 13, 0, 3, 6, 3);
+    } else {
+      const sun = id === 65;
+      shape(
+        fabric,
+        sun
+          ? [
+              [9, 0, 0],
+              [14, 22, 24],
+              [23, 34, 36],
+              [39, 41, 42],
+              [53, 44, 45],
+              [56, 60, 62],
+              [64, 78, 80],
+              [66, 78, 80],
+            ]
+          : [
+              [22, 0, 0],
+              [14, 26, 28],
+              [16, 33, 35],
+              [29, 38, 39],
+              [52, 43, 45],
+              [55, 62, 67],
+              [58, 65, 68],
+              [59, 64, 67],
+            ],
+      );
+      if (sun) {
+        for (let y = 57; y < 65; y += 1.7) {
+          const r = 60 + (y - 56) * 2.25;
+          shape(seam, [
+            [y - 0.24, r, r + 2],
+            [y + 0.12, r + 1.1, r + 3.1],
+          ]);
+        }
+      }
+      const trim = sun ? 0x29252c : 0x432726;
+      shape(trim, [
+        [41, 42, 44],
+        [53, 45, 47],
+      ]);
+      if (sun) {
+        for (const x of [-1, 1]) oval(trim, 32 + x * 8, 47, 34, 10, 7, 6);
+        oval(trim, 32, 47, 39, 5, 6, 4);
+      }
+    }
+  }
+  function darken(hex, k) {
+    return (
+      (Math.round((hex >> 16) * k) << 16) |
+      (Math.round(((hex >> 8) & 255) * k) << 8) |
+      Math.round((hex & 255) * k)
+    );
+  }
+
   function draw() {
     pending = false;
     fitCamera();
     depth.fill(-Infinity);
     frame.data.fill(0);
-    groundShadow(-1);
-    groundShadow(1);
-    const { top, bottom, layer } = selection;
+    if (!hatZoom) {
+      groundShadow(-1);
+      groundShadow(1);
+    }
+    const { top, bottom, layer, headwear } = selection;
     const skin = skinTones[tone],
       hair = 0x392332,
       gold = 0xffce75,
@@ -849,9 +1106,12 @@
     const long = [15, 16, 25, 26, 27, 29, 30, 41, 42, 48].includes(top);
     const hoodie = [29, 30, 48].includes(top);
     // Head, swept hair, high bun and gold earrings.
-    oval(hair, 0, 74, -11, 40, 48, 36);
-    oval(hair, 0, 34, -24, 28, 25, 27);
-    oval(gold, 0, 46, -22, 25, 4, 26);
+    oval(hair, 0, 74, -11, 40, headwear ? 37 : 48, headwear ? 33 : 36);
+    if (headwear) drawHat(headwear);
+    else {
+      oval(hair, 0, 34, -24, 28, 25, 27);
+      oval(gold, 0, 46, -22, 25, 4, 26);
+    }
     shape(skin, [
       [36, 0, 0],
       [42, 24, 23],
@@ -867,10 +1127,12 @@
       [119, 12, 13],
       [137, 27, 19],
     ]);
-    oval(hair, -15, 49, 11, 25, 18, 23);
-    oval(hair, 16, 50, 10, 23, 19, 22);
-    oval(hair, -32, 65, 5, 8, 22, 19);
-    oval(hair, 32, 65, 5, 8, 22, 19);
+    if (!headwear) {
+      oval(hair, -15, 49, 11, 25, 18, 23);
+      oval(hair, 16, 50, 10, 23, 19, 22);
+    }
+    oval(hair, -32, 65, 5, 8, headwear ? 12 : 22, 19);
+    oval(hair, 32, 65, 5, 8, headwear ? 12 : 22, 19);
     for (const side of [-1, 1]) {
       oval(skin, side * 33, 85, 1, 5, 9, 6);
       oval(gold, side * 36, 94, 4, 3.4, 5, 3.4);
@@ -935,7 +1197,7 @@
             [378, 23, 24, x],
           ]);
       }
-      footwear(foot, side, skin, selection.shoes);
+      if (!hatZoom) footwear(foot, side, skin, selection.shoes);
       const arm = side * 54,
         wrist = side * 71;
       shape(skin, [
@@ -1176,8 +1438,33 @@
     }
   }
   window.previewOutfit = (outfit) => {
-    if (shoeZoom && !outfit.shoes?.id && selection.shoes) zoomButton.onclick();
+    if (
+      shoeZoom &&
+      ((!outfit.shoes?.id && selection.shoes) ||
+        outfit.headwear?.id !== selection.headwear)
+    )
+      zoomButton.onclick();
+    if (
+      hatZoom &&
+      ((selection.headwear && !outfit.headwear?.id) ||
+        selection.shoes !== outfit.shoes?.id)
+    )
+      hatButton.onclick();
+    if (
+      hatZoom &&
+      outfit.shoes?.id &&
+      variantColor[outfit.shoes.id] !==
+        parseInt(
+          window.LunaData.products.find((p) => p.id === outfit.shoes.id).colors[
+            outfit.shoes.shade || 0
+          ].hex,
+          16,
+        )
+    )
+      hatButton.onclick();
+    applyColors(outfit);
     selection = {
+      headwear: outfit.headwear?.id,
       top: outfit.top.id,
       bottom: outfit.bottom.id,
       layer: outfit.layer.id,

@@ -1,4 +1,4 @@
-// Fictional products in MAD. Category groups pieces for the outfit builder. Type is the specific item.
+// Fictional products in MAD. Category groups pieces for the studio.
 window.LunaData = {
   products: [
     {
@@ -954,6 +954,96 @@ window.LunaData = {
       care: "Brush off dust gently and air dry.",
       isNew: false,
     },
+    {
+      id: 61,
+      name: "The Rose Cap",
+      type: "Caps",
+      category: "Headwear",
+      color: "Dusty pink",
+      price: 149,
+      description: "A curved visor with stitched panels and a covered button.",
+      image: "assets/piece-61.png",
+      sizes: ["One size"],
+      fit: "One size for the demo model.",
+      fabric: "Cotton twill",
+      care: "Spot clean gently and dry away from heat.",
+      isNew: true,
+    },
+    {
+      id: 62,
+      name: "The Cloud Beanie",
+      type: "Beanies",
+      category: "Headwear",
+      color: "Lilac",
+      price: 129,
+      description: "Soft ribbing with a deep folded cuff.",
+      image: "assets/piece-62.png",
+      sizes: ["One size"],
+      fit: "One size for the demo model.",
+      fabric: "Ribbed knit",
+      care: "Spot clean gently and dry away from heat.",
+      isNew: true,
+    },
+    {
+      id: 63,
+      name: "The Boardwalk Bucket",
+      type: "Bucket hats",
+      category: "Headwear",
+      color: "Washed denim",
+      price: 169,
+      description: "A relaxed crown and rows of stitching around the brim.",
+      image: "assets/piece-63.png",
+      sizes: ["One size"],
+      fit: "One size for the demo model.",
+      fabric: "Denim",
+      care: "Spot clean gently and dry away from heat.",
+      isNew: true,
+    },
+    {
+      id: 64,
+      name: "The Cherry Beret",
+      type: "Berets",
+      category: "Headwear",
+      color: "Cherry red",
+      price: 159,
+      description: "A soft French silhouette with a tiny stem.",
+      image: "assets/piece-64.png",
+      sizes: ["One size"],
+      fit: "One size for the demo model.",
+      fabric: "Wool felt",
+      care: "Spot clean gently and dry away from heat.",
+      isNew: true,
+    },
+    {
+      id: 65,
+      name: "The Sol Sun Hat",
+      type: "Sun hats",
+      category: "Headwear",
+      color: "Golden straw",
+      price: 219,
+      description: "A broad woven brim with a black ribbon.",
+      image: "assets/piece-65.png",
+      sizes: ["One size"],
+      fit: "One size for the demo model.",
+      fabric: "Woven straw",
+      care: "Spot clean gently and dry away from heat.",
+      isNew: true,
+    },
+    {
+      id: 66,
+      name: "The Atlas Fedora",
+      type: "Fedoras",
+      category: "Headwear",
+      color: "Camel",
+      price: 239,
+      description: "A pinched crown with a chocolate band.",
+      image: "assets/piece-66.png",
+      sizes: ["One size"],
+      fit: "One size for the demo model.",
+      fabric: "Brushed felt",
+      care: "Spot clean gently and dry away from heat.",
+      isNew: true,
+    },
   ],
   looks: [
     {
@@ -1011,4 +1101,49 @@ window.LunaData = {
       photo: "assets/product-24.jpg",
     },
   ],
+};
+
+// Color 0 is always the original photograph. Each item also gets three
+// contrasting finishes. The same color numbers are saved with the bag.
+const originals =
+  "e2c8a7 fffaf2 fafafa 38363b 7591af dfc6a4 fff1d7 b60921 bf593d 7392ac 292734 24222a fffafa fffdf8 c4a3e2 e6d4be 754832 b1cbe2 aa9686 35476b f8efdb f49eaf d6bd9e b87b47 98bcef f29eae 9aae94 24232c f5b5c1 bab9c0 7396bf c61d39 8eaccb eee0c8 65704a 272731 eaa1b4 3a527b fafafa bd99eb 9aaf90 293353 f4a3b4 644338 232e4d f1b8bc ffefcf c19be8 b97540 29272a f6f3f1 e3a4aa 262329 b36d36 672431 f4b9b0 c61330 ffebcb cda7e8 ad5f30 d88d96 c399e1 729abd c5092b e7b36e aa683d".split(
+    " ",
+  );
+const palette = [
+  { name: "Mulberry", hex: "873b61" },
+  { name: "Lagoon", hex: "388383" },
+  { name: "Cornflower", hex: "758ed5" },
+  { name: "Pistachio", hex: "acbe83" },
+  { name: "Apricot", hex: "f0a076" },
+  { name: "Orchid", hex: "b37cc8" },
+];
+window.LunaData.products.forEach((p) => {
+  const base = originals[p.id - 1];
+  const rgb = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const choices = palette.filter(
+    (c) => Math.hypot(...rgb(c.hex).map((v, i) => v - rgb(base)[i])) > 78,
+  );
+  p.colors = [
+    { name: p.color, hex: base },
+    ...Array.from(
+      { length: 3 },
+      (_, i) => choices[(p.id + i) % choices.length],
+    ),
+  ];
+});
+// Color tables remap light and shadow while leaving the white backdrop white.
+// Both the shop's SVG filters and the 3D fabric sampler use these tables.
+window.LunaData.tintTable = (product, index) => {
+  const rgb = (hex) => [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [r, g, b] = rgb(product.colors[0].hex);
+  const pivot = Math.max(38, Math.min(224, 0.3 * r + 0.59 * g + 0.11 * b));
+  return rgb(product.colors[index].hex).map((target) =>
+    Array.from({ length: 256 }, (_, v) => {
+      const shade =
+        v < pivot
+          ? target * (v / pivot) ** 0.72
+          : target + (248 - target) * ((v - pivot) / (248 - pivot)) ** 1.5;
+      return v >= 249 ? 255 : Math.round(shade);
+    }),
+  );
 };
