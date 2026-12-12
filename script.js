@@ -5,6 +5,47 @@
   const { products, looks } = window.LunaData;
   const $ = (selector) => document.querySelector(selector);
   const $$ = (selector) => [...document.querySelectorAll(selector)];
+  // Manual carousel. The reader controls the pace with touch, keys or buttons.
+  const campaign = $(".campaign");
+  if (campaign) {
+    const slides = $$(".edit");
+    const markers = $$(".edit-track button");
+    let current = 0;
+    function showSlide(index) {
+      current = (index + slides.length) % slides.length;
+      slides.forEach((slide, i) => {
+        slide.hidden = current !== i;
+        markers[i].setAttribute("aria-pressed", String(current === i));
+      });
+      const shortcut = $(".studio-link");
+      shortcut.href = current === 2 ? "shop.html" : "lookbook.html#studio";
+      shortcut.textContent = current === 2 ? "✧  Shop all pieces ↗" : "✧  Try the 3D studio ↗";
+      $("#edit-number").textContent = String(current + 1).padStart(2, "0");
+    }
+    const [prev, next] = $$(".edit-controls > button");
+    prev.onclick = () => showSlide(current - 1);
+    next.onclick = () => showSlide(current + 1);
+    markers.forEach((button, i) => button.onclick = () => showSlide(i));
+    campaign.addEventListener("keydown", (event) => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      showSlide(current + (event.key === "ArrowLeft" ? -1 : 1));
+      if (event.target.closest(".edit")) slides[current].querySelector("a").focus();
+    });
+    let start;
+    campaign.addEventListener("touchstart", (event) => {
+      start = event.touches.length === 1 ? event.touches[0] : null;
+    }, { passive: true });
+    campaign.addEventListener("touchend", (event) => {
+      if (!start) return;
+      const end = event.changedTouches[0];
+      const dx = end.clientX - start.clientX;
+      if (Math.abs(dx) > Math.max(45, Math.abs(end.clientY - start.clientY)))
+        showSlide(current + (dx < 0 ? 1 : -1));
+      start = null;
+    });
+  }
+
   const product = (id) => products.find((p) => p.id === Number(id));
   const money = (value) => `${value.toLocaleString("en-US")} MAD`;
   // Escape text before it is used in an HTML template (including search terms).
@@ -504,12 +545,18 @@
   function outfitMessage(message) {
     $("#outfit-status").textContent = message;
   }
+  // Each slot remembers its last size during this visit, including after a swap.
+  const demoSizes = { top: "M", bottom: "M", layer: "M", shoes: "38", headwear: "One size" };
+  const sizes = { ...demoSizes };
   function renderBuilder() {
     if (!$("#outfit-builder")) return;
     $("#outfit-builder").innerHTML = slots
       .map((slot) => {
         const selected = outfit[slot.key],
           p = product(selected.id);
+        if (p) {
+          selected.size = p.sizes.includes(sizes[slot.key]) ? sizes[slot.key] : p.sizes[0];
+        }
         return `<article class="outfit-slot"><div class="slot-heading"><h3>${slot.label}</h3><span>${slot.optional ? "Optional finishing touch" : "Your essential piece"}</span></div><div class="slot-preview">${p ? `<img src="${p.image}" style="filter:${finish(p, selected.shade)}" alt="${escape(p.name)}"><span class="slot-price">${money(p.price)}</span>` : `<div class="slot-placeholder"><span>✧</span>${slot.optional ? "A little extra lovely" : "Your next favorite goes here"}</div>`}</div><label for="outfit-${slot.key}">Choose ${slot.key === "headwear" ? "a hat" : slot.key === "shoes" ? "shoes" : slot.key === "bottom" ? "bottoms" : `a ${slot.key}`}</label><select id="outfit-${slot.key}" data-outfit-product="${slot.key}"><option value="">${slot.optional ? "No " + slot.key + " for now" : "Choose a piece"}</option>${products
           .filter((x) => x.category === slot.category)
           .map(
@@ -518,7 +565,7 @@
           )
           .join(
             "",
-          )}</select><label for="size-${slot.key}">Size${slot.key === "shoes" ? " (EU)" : slot.optional ? " (if selected)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}><option value="">Size</option>${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select>${p ? `<div class="slot-color">${swatches(p, selected.shade || 0)}<small>${escape(p.colors[selected.shade || 0].name)}</small></div>` : ""}<div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.optional ? `<button class="text-button" data-remove-${slot.key}>Remove ${slot.key}</button>` : ""}` : ""}</div></article>`;
+          )}</select><label for="size-${slot.key}">Size${slot.key === "shoes" ? " (EU)" : ""}</label><select id="size-${slot.key}" data-outfit-size="${slot.key}" ${!p ? "disabled" : ""}>${p ? "" : '<option value="">—</option>'}${(p?.sizes || []).map((size) => `<option ${selected.size === size ? "selected" : ""}>${size}</option>`).join("")}</select>${p ? `<div class="slot-color">${swatches(p, selected.shade || 0)}<small>${escape(p.colors[selected.shade || 0].name)}</small></div>` : ""}<div class="slot-tools">${p ? `<button class="text-button" data-product="${p.id}">Details & size guide</button>${slot.optional ? `<button class="text-button" data-remove-${slot.key}>Remove ${slot.key}</button>` : ""}` : ""}</div></article>`;
       })
       .join("");
     updateBuilder();
@@ -533,9 +580,12 @@
       outfit.bottom.id &&
       selected.every((row) => product(row.id).sizes.includes(row.size));
     $("#add-outfit").disabled = !ready;
+    const summary = slots.filter(s => outfit[s.key].id).map(s =>
+      (s.key === "shoes" ? "Shoes EU" : s.label.replace("The ", "")) + " " + outfit[s.key].size
+    ).join(" · ");
     outfitMessage(
       ready
-        ? "Your look is ready. Add it to your demo bag."
+        ? `Your look is ready. Sizes · ${summary}`
         : !outfit.top.id || !outfit.bottom.id
           ? "Choose a top and bottoms to get started."
           : "Choose a size for each selected piece.",
@@ -556,9 +606,6 @@
       if (slot) outfit[slot.key].id = id;
     });
     renderBuilder();
-    outfitMessage(
-      `${look.name} is on your styling board. Choose your sizes or swap a piece.`,
-    );
     if (focus) {
       $(".studio-layout").scrollIntoView();
       $("#outfit-top").focus({ preventScroll: true });
@@ -591,13 +638,14 @@
       if (key) {
         outfit[key] = {
           id: Number(event.target.value) || null,
-          size: key === "headwear" && event.target.value ? "One size" : "",
+          size: "",
         };
         renderBuilder();
         $(`#outfit-${key}`).focus({ preventScroll: true });
       }
       if (sizeKey) {
-        outfit[sizeKey].size = event.target.value;
+        sizes[sizeKey] = event.target.value;
+        outfit[sizeKey].size = sizes[sizeKey];
         updateBuilder();
       }
     });
@@ -609,12 +657,13 @@
         const chosen = options[Math.floor(Math.random() * options.length)];
         outfit[slot.key] = {
           id: chosen.id,
-          size: slot.key === "headwear" ? "One size" : "",
+          size: "",
         };
       }
       renderBuilder();
     };
     $("#reset-outfit").onclick = () => {
+      Object.assign(sizes, demoSizes);
       outfit = {
         top: { id: null, size: "" },
         bottom: { id: null, size: "" },

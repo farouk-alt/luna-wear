@@ -38,7 +38,7 @@ All prices are in Moroccan dirhams (MAD). Each product has an AI-generated garme
 
 The studio approximates colors and silhouettes. Neutral basics fill empty slots. Size choices only affect the bag. The confirmation popup shows added pieces and the total for the entire bag.
 
-The outfit builder requires a top and bottoms. Layers, footwear and headwear are optional. Choose EU sizes 36–41 for shoes. Every selected piece needs a size. Replacing a piece clears its size selection. Before adding an outfit, JavaScript checks the entire selection: if any line would exceed the quantity limit, **nothing is added**.
+The outfit builder requires a top and bottoms. Layers, footwear and headwear are optional. Choose EU sizes 36–41 for shoes. The studio starts with M, EU 38 and one-size hats. Swapping pieces keeps your chosen sizes until you start fresh. Before adding an outfit, JavaScript checks the entire selection: if any line would exceed the quantity limit, **nothing is added**.
 
 ## Project files
 
@@ -56,7 +56,7 @@ The JavaScript checks which elements exist before setting up page-specific featu
 
 ## Privacy and accessibility
 
-No names, email addresses, addresses, payment information, analytics or trackers are used. Only product IDs, sizes and quantities are saved in the browser under `luna-cart` and `luna-favorites`. If storage is blocked, the current page still works without persistence.
+No names, email addresses, addresses, payment information, analytics or trackers are used. Only product IDs, color choices, sizes and quantities are saved in the browser under `luna-cart` and `luna-favorites`. If storage is blocked, the current page still works without persistence.
 
 The contact form accepts **pretend messages only**. It validates the fields, displays a confirmation and clears the message without transmitting or saving it. Product fabric, care and sizing text are explicitly illustrative.
 

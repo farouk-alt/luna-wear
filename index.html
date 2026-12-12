@@ -11,9 +11,9 @@
     <title>A little more you · Luna Wear</title>
     <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="style.css" />
-    <script src="data.js?v=palette-01" defer></script>
-    <script src="script.js?v=palette-01" defer></script>
-    <link rel="stylesheet" href="boutique.css?v=palette-01" />
+    <script src="data.js?v=edit-02" defer></script>
+    <script src="script.js?v=edit-02" defer></script>
+    <link rel="stylesheet" href="boutique.css?v=edit-02" />
   </head>
   <body data-page="home">
     <a class="skip-link" href="#main">Skip to main content</a>
@@ -72,48 +72,48 @@
       </div>
     </header>
     <main id="main">
-      <section class="hero">
-        <div class="hero-copy">
-          <p class="eyebrow"><span>✳</span> THE EVERYDAY EDIT · VOL. 03</p>
-          <h1>
-            A little softer.<br />
-            A little bolder.<br />
-            <em>A little more you.</em>
-          </h1>
-          <p>
-            For slow mornings, spontaneous plans, and everything in between.
-            Find the pieces that feel like you.
-          </p>
-          <div class="button-row">
-            <a class="button dark" href="shop.html">Explore the collection</a
-            ><a class="text-link" href="lookbook.html?look=city-stroll#builder"
-              >Try the 3D studio ↗</a
-            >
-          </div>
-          <div class="hero-note">
-            <span>✧</span>
-            <p>
-              Thoughtfully styled.<br />
-              <small>Ready for your everyday.</small>
-            </p>
-          </div>
+      <section class="campaign" aria-label="Featured collections" aria-roledescription="carousel">
+        <div class="edits" aria-live="polite">
+          <article class="edit">
+            <img src="assets/hero.jpg" alt="Blue coat and rose bag in a Milan piazza" fetchpriority="high">
+            <div class="edit-copy">
+              <p class="edit-tag">The everyday edit</p>
+              <h1>City days,<br><em>soft shades.</em></h1>
+              <p>Powder blues, blush accents and easy layers for a day out in the city.</p>
+              <a href="shop.html">Shop the collection <span>→</span></a>
+            </div>
+          </article>
+          <article class="edit rose" hidden>
+            <img src="assets/product-8.jpg" alt="A flowing red dress on a sunlit path">
+            <div class="edit-copy">
+              <p class="edit-tag">The dress edit</p>
+              <h2>A moment<br><em>in red.</em></h2>
+              <p>From a garden party to a sunset dinner, find a dress that moves with you.</p>
+              <a href="shop.html?category=Dresses">Shop dresses <span>→</span></a>
+            </div>
+          </article>
+          <article class="edit denim" hidden>
+            <img src="assets/product-2.jpg" alt="White top styled with blue jeans and a shoulder bag">
+            <div class="edit-copy">
+              <p class="edit-tag">The styling studio</p>
+              <h2>One look,<br><em>your way.</em></h2>
+              <p>Start with denim and a fresh white top. Add your own colors, shoes and finishing touches.</p>
+              <a href="lookbook.html?look=city-stroll#studio">Style in 3D <span>↗</span></a>
+            </div>
+          </article>
         </div>
-        <div class="hero-image">
-          <img
-            src="assets/hero.jpg"
-            alt="Street-style portrait in a blue coat and soft pink bag"
-            fetchpriority="high"
-            width="900"
-            height="1200"
-          />
-          <div class="round-label">
-            your kind of lovely<span>✳</span>THE LUNA EDIT
+        <div class="edit-controls">
+          <button aria-label="Previous slide">←</button>
+          <button aria-label="Next slide">→</button>
+          <span id="edit-number">01</span>
+          <div class="edit-track">
+            <button aria-label="The everyday edit" aria-pressed="true"></button>
+            <button aria-label="The dress edit" aria-pressed="false"></button>
+            <button aria-label="The styling studio" aria-pressed="false"></button>
           </div>
-          <div class="image-caption">
-            <span>THE ART OF GETTING DRESSED</span>
-            <p>Effortlessly you.</p>
-          </div>
+          <span>03</span>
         </div>
+        <a class="studio-link" href="lookbook.html#studio">✧ &nbsp; Try the 3D studio &nbsp; ↗</a>
       </section>
       <div class="brand-strip">
         <span>Everyday, elevated</span><b>✧</b

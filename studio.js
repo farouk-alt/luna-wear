@@ -1425,8 +1425,6 @@
               0.48,
             );
       }
-      for (let y = 166; y < Math.min(end, 291); y += 23)
-        oval(gold, -26, y, 33, 2.2, 2.2, 2.2);
     }
     ctx.putImageData(frame, 0, 0);
   }

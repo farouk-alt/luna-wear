@@ -2698,3 +2698,138 @@ summary:focus-visible {
 .runway:has(#hat-view[aria-pressed="true"]) .drag-note {
   display: none;
 }
+
+/* Home campaign. Blend each portrait into its own paper color. */
+.campaign {
+  position: relative;
+  --inset: 8vw;
+  color: #302038;
+  overflow: hidden;
+}
+.edit {
+  --paper: #eee6fa;
+  --ink: #684787;
+  --glow: #ffdedf;
+  display: flex;
+  align-items: center;
+  position: relative;
+  isolation: isolate;
+  min-height: clamp(540px, 45vw, 790px);
+  background: radial-gradient(ellipse at 2% 95%, var(--glow), transparent 54%), var(--paper);
+}
+.edit.rose { --paper: #ffe8e3; --ink: #982442; --glow: #f9d2e0; }
+.edit.denim { --paper: #e2eff8; --ink: #355779; --glow: #e3dcfa; }
+.edit img {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: -1;
+  width: 61%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 27%;
+  mask-image: linear-gradient(90deg, transparent, black 32%);
+}
+.edit.rose img { object-position: center 33%; }
+.edit.denim img { object-position: center top; }
+.edit-copy {
+  margin-left: var(--inset);
+  padding: 54px 0 108px;
+  width: 43%;
+}
+.edit-tag {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font: 600 11px/1.5 Arial, sans-serif;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  margin-bottom: 23px;
+}
+.edit-tag:before { content: "✦"; font-size: 21px; color: var(--ink); }
+.edit h1, .edit h2 {
+  font: 400 min(8.1vw, 148px)/.94 Georgia, serif;
+  letter-spacing: -.065em;
+  margin-bottom: 24px;
+}
+.edit em { color: var(--ink); }
+.edit-copy > p:last-of-type {
+  max-width: min(36vw, 390px);
+  font-size: clamp(15px, 1.15vw, 18px);
+  margin-bottom: 26px;
+}
+.edit-copy a, .studio-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50px;
+  padding: 0 26px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 54px;
+  background: #302038;
+  color: white;
+  transition: transform .25s, background .25s;
+}
+.edit-copy a span { font: 24px Georgia; margin-left: 24px; }
+.campaign .studio-link {
+  position: absolute;
+  right: 4%;
+  bottom: 34px;
+  background: #fffaf2ed;
+  color: #302038;
+  min-height: 46px;
+  backdrop-filter: blur(12px);
+}
+.campaign a:hover { transform: translateY(-3px); box-shadow: 0 7px 22px #2d133425; }
+.edit-controls, .edit-track { display: flex; align-items: center; gap: 9px; }
+.edit-controls {
+  position: absolute;
+  bottom: 34px;
+  left: var(--inset);
+  font: 600 12px Arial, sans-serif;
+  letter-spacing: .1em;
+}
+.edit-controls button {
+  background: transparent;
+  height: 44px;
+  padding: 0;
+}
+.edit-controls > button {
+  width: 44px;
+  border: 1px solid #30203855;
+  border-radius: 50%;
+  font: 22px Georgia, serif;
+}
+.edit-controls > button:hover { background: #302038; color: white; }
+#edit-number { margin-left: 16px; }
+.edit-track { gap: 0; }
+.edit-track button { width: clamp(30px, 3.4vw, 60px); }
+.edit-track button:before { content: ""; display: block; height: 2px; background: #30203830; }
+.edit-track button[aria-pressed=true]:before { background: #302038; }
+@media (prefers-reduced-motion: no-preference) {
+  .edit-copy { animation: edit-rise .55s ease-out; }
+  .edit img { animation: edit-reveal .7s ease-out; }
+  @keyframes edit-rise { from { transform: translateY(16px); opacity: .25; } }
+  @keyframes edit-reveal { from { transform: scale(1.035); opacity: .5; } }
+}
+@media (max-width: 950px) {
+  .campaign { --inset: 5vw; }
+  .edit-copy { width: 48%; }
+  .edit h1, .edit h2 { font-size: 9vw; }
+}
+@media (max-width: 680px) {
+  .campaign { --inset: 6vw; --portrait: clamp(260px, 80vw, 395px); }
+  .edit { min-height: 0; align-items: start; }
+  .edit img {
+    width: 100%;
+    height: var(--portrait);
+    mask-image: linear-gradient(black 68%, transparent);
+  }
+  .edit-copy { width: 88%; padding: calc(var(--portrait) - 42px) 0 84px; }
+  .edit-tag { margin-bottom: 8px; font-size: 10px; }
+  .edit h1, .edit h2 { font-size: min(14vw, 74px); margin-bottom: 14px; }
+  .edit-copy > p:last-of-type { max-width: 100%; margin-bottom: 17px; font-size: 14px; }
+  .edit-copy a { min-height: 46px; }
+  .edit-controls { bottom: 20px; }
+  .campaign .studio-link { top: calc(var(--portrait) - 104px); bottom: auto; font-size: 12px; min-height: 40px; padding: 0 15px; }
+}

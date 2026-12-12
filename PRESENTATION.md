@@ -39,6 +39,8 @@ The styles are organized into a base stylesheet and a second stylesheet for the 
 
 ### JavaScript: the interaction
 
+The home page has three slides. JavaScript listens for clicks, arrow keys and swipes, then hides the other two slides. CSS animates the photo and text unless the visitor prefers reduced motion.
+
 The product information is stored in an array in `data.js`. Each product has an ID, name, category, price, image and sizes. The main JavaScript file uses this data to create product cards and respond to clicks, searches and selections.
 
 The `filter()` method decides which products to show. Sorting changes their order. The `reduce()` method adds up prices in the shopping bag. For example, two tees at 149 MAD cost `149 × 2 = 298 MAD`.
@@ -47,7 +49,7 @@ The `filter()` method decides which products to show. Sorting changes their orde
 
 The styling board contains a top, bottoms, an optional layer, shoes and headwear. Each slot remembers a product ID and a size. JavaScript calculates the total from the same product catalog used by the Shop page.
 
-The Add Outfit button becomes available only when the required pieces and all sizes are selected. Before adding anything, the code checks every piece against the quantity limit. If one piece would exceed the limit, the complete action is rejected, so the bag never contains half an outfit by mistake.
+The studio preselects M for clothes, EU 38 for shoes and one size for hats. Visitors can change these sizes. The Add Outfit button works as soon as a top and bottoms are selected. Before adding anything, the code checks every piece against the quantity limit. If one piece would exceed the limit, the complete action is rejected, so the bag never contains half an outfit by mistake.
 
 ### How choices are remembered
 
