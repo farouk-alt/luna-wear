@@ -63,7 +63,27 @@
           }
           if (last - first > 15) rows.push({ y, first, last });
         }
-        if (rows.length > 30) fabrics.set(id, { pixels, rows });
+        if (rows.length > 30) {
+          // Sample a typical fabric color for the back. Stretching a strip
+          // of the front photo would repeat its pockets and fasteners.
+          const samples = [];
+          for (let y = 70; y < 180; y += 3) {
+            for (let x = 92; x < 164; x += 3) {
+              const i = 4 * (256 * y + x);
+              const r = pixels[i],
+                g = pixels[i + 1],
+                b = pixels[i + 2];
+              if (Math.min(r, g, b) < 238)
+                samples.push({
+                  color: (r << 16) | (g << 8) | b,
+                  light: r + g + b,
+                });
+            }
+          }
+          samples.sort((a, b) => a.light - b.light);
+          const back = samples[Math.floor(samples.length / 2)]?.color;
+          fabrics.set(id, { pixels, rows, back });
+        }
         refresh();
       } catch {
         // Some browsers restrict pixel access when opened from a file.
@@ -78,11 +98,11 @@
       const id = selection[key];
       if (!id || colors[id] !== color || !fabrics.get(id)) continue;
       const hem = {
-        1: 250,
+        1: 302,
         9: 253,
         10: 233,
         11: 337,
-        12: 222,
+        12: 238,
         23: 290,
         24: 442,
         33: 321,
@@ -104,12 +124,21 @@
   // Map a model point to its position across the garment. Prints face forward.
   function fabricPixel(x, y, z, base) {
     const { pixels, rows, id, key, start, end } = surface;
+    if (z < 0 && key === "layer" && id !== 1 && !surface.sleeve) {
+      const cloth = tint[id] ? base : (surface.back ?? base);
+      const folds =
+        0.96 + 0.025 * cos(x * 0.22 + y * 0.02) + 0.015 * sin(y * 1.7);
+      return darken(cloth, folds);
+    }
     let height = (y - start) / (end - start);
     if (height < 0 || height > 1) return base;
     if (surface.sleeve)
       height =
         0.15 + height * (end < 200 ? 0.21 : [24, 46].includes(id) ? 0.43 : 0.8);
-    else if (id === 10 || id === 12 || id === 9) height *= 0.88;
+    else if (id === 24 || id === 46)
+      height = height < 0.29 ? height * 1.18 : 0.3422 + (height - 0.29) * 0.92;
+    else if (id === 1) height = 0.08 + height * 0.55;
+    else if (key === "layer" && ![23, 24, 45, 46].includes(id)) height *= 0.84;
     const line = rows[Math.floor(height * (rows.length - 1))];
     let fraction;
     if (surface.sleeve) {
@@ -121,16 +150,18 @@
       const radius = skirt ? 38 + height * 25 : 44 + height * 12;
       fraction = x / radius;
     } else if (key === "layer") {
-      fraction =
-        id === 1
-          ? x / 90
-          : Math.sign(x) * Math.max(0.025, (Math.abs(x) - 23) / 55);
+      // Use the center of the photograph for fastenings, away from sleeve gaps.
+      const width = id === 1 ? 124 : [43, 44].includes(id) ? 54 : 84;
+      fraction = x / width;
+      if (id === 24 || id === 46)
+        fraction = Math.max(-0.43, Math.min(0.43, x / 115));
     } else {
       const width = [17, 28].includes(id) ? 41 : height < 0.48 ? 68 : 51;
       fraction = x / width;
     }
     // Rear surfaces use fabric from the side so front prints never repeat.
-    if (z < 0 && !surface.sleeve) fraction = 0.58 + 0.035 * cos(x * 0.18);
+    if (z < 0 && !surface.sleeve && id !== 1)
+      fraction = 0.58 + 0.035 * cos(x * 0.18);
     const pos = Math.round(
       line.first +
         (line.last - line.first) *
@@ -265,13 +296,14 @@
     }
     const steps = pleats ? 128 : 48;
     let previous;
-    rows.forEach(([y, rx, rz, cx = 0, cz = 0], j) => {
+    rows.forEach(([y, rx, rz, cx = 0, cz = 0, drop = 0], j) => {
+      const opening = Array.isArray(gap) ? gap[j] || 0 : gap;
       const ring = [];
       const up = rows[j - 1] || rows[j],
         down = rows[j + 1] || rows[j];
       const slope = Math.atan2(down[1] - up[1], down[0] - up[0]);
       for (let i = 0; i <= steps; i++) {
-        const t = gap + ((2 * PI - 2 * gap) * i) / steps;
+        const t = opening + ((2 * PI - 2 * opening) * i) / steps;
         const fold =
           pleats * cos((selection.headwear === 62 && y < 70 ? 40 : 16) * t);
         const x = cx + (rx + fold) * sin(t),
@@ -282,7 +314,7 @@
           0.76 +
           0.32 * ((-0.55 * nx + 0.8 * nz) * cos(slope) + 0.63 * sin(slope)) +
           0.08 * fold;
-        const p = project(x, y, z, light);
+        const p = project(x, y + drop * (1 - Math.abs(sin(t))), z, light);
         ring.push(p);
         if (i && previous) {
           triangle(previous[i - 1], previous[i], p, color);
@@ -1082,6 +1114,140 @@
     );
   }
 
+  // Only tailored lapels reveal a little of the shirt. All other fronts
+  // are continuous, just like the buttoned and zipped catalog photos.
+  function outerwear(id, coat, shirt) {
+    const fabric = variantColor[id] || coat;
+    const trim = darken(fabric, 0.79);
+    if (id === 1) {
+      // The last rings drop toward the front and back points of the poncho.
+      shape(
+        coat,
+        [
+          [114, 16, 16],
+          [121, 22, 21],
+          [135, 53, 31],
+          [149, 66, 36],
+          [184, 79, 42],
+          [215, 90, 46],
+          [233, 96, 48, 0, 0, 69],
+        ],
+        0,
+        1.25,
+      );
+      shape(
+        trim,
+        [
+          [114, 17, 17],
+          [119, 19, 19],
+          [123, 25, 22],
+        ],
+        0,
+        0.45,
+      );
+      for (let i = 0; i < 112; i++) {
+        const a = (i * PI) / 56;
+        const x = 96 * sin(a),
+          z = 48 * cos(a);
+        const y = 232 + 69 * (1 - Math.abs(sin(a)));
+        shape(i % 2 ? trim : fabric, [
+          [y - 2, 1.45, 1.45, x, z],
+          [y + 14 + (i % 3), 0.8, 0.8, x * 1.012, z * 1.012],
+        ]);
+      }
+      return;
+    }
+    const blazer = id === 23 || id === 45;
+    const trench = id === 24 || id === 46;
+    const vest = id === 43 || id === 44;
+    const cardigan = id === 31 || id === 32;
+    const end = trench
+      ? 442
+      : blazer
+        ? 290
+        : id === 12
+          ? 238
+          : id === 10
+            ? 233
+            : 253;
+    const rows = [
+      [120, 18, 18],
+      [134, vest ? 46 : 54, 29],
+      [158, vest ? 49 : 53, 37],
+      [183, 49, 37],
+      [207, 45, 35],
+    ];
+    if (trench || blazer) {
+      rows.push([246, 55, 41], [290, 60, 44]);
+      if (trench) rows.push([360, 72, 51], [end, 79, 55]);
+      // Keep the inset inside the neckline, even for a bulky hoodie.
+      shape(shirt, [
+        [121, 16, 16],
+        [134, 34, 26],
+        [158, 38, 33],
+        [207, 34, 31],
+      ]);
+    } else if (id === 9) {
+      rows.push([234, 55, 40], [243, 49, 36], [end, 49, 36]);
+    } else rows.push([end, end < 240 ? 47 : 53, 38]);
+    if (id === 44) {
+      rows.splice(2, 3);
+      for (let y = 144; y < 245; y += 26)
+        rows.push([y, 49, 36], [y + 10, 53, 41], [y + 17, 53, 41]);
+      rows.sort((a, b) => a[0] - b[0]);
+    }
+    shape(coat, rows, blazer || trench ? [0.82, 0.47, 0.33, 0.16] : 0);
+    if (blazer || trench || id === 12) {
+      for (const side of [-1, 1])
+        shape(coat, [
+          [122, 5, 5, side * 16, 14],
+          [139, 13, 6, side * 27, 28],
+          [150, 8, 5, side * 24, 31],
+          [154, 12, 5, side * 26, 30],
+          [181, 7, 4, side * 13, 36],
+          [207, 1, 1, side * 2, 36],
+        ]);
+    }
+    if (vest || id === 9)
+      shape(trim, [
+        [vest ? 110 : 116, 17, 17],
+        [122, 22, 21],
+        [126, 29, 23],
+      ]);
+    if (id === 9 || vest || cardigan || id === 10) {
+      // Center the closure on the actual contour, including puffer channels.
+      const seam = rows.map(([y, , depth]) => [
+        y,
+        cardigan ? 2 : 1.1,
+        1,
+        0,
+        depth,
+      ]);
+      if (!fabrics.get(id) || vest || id === 9) shape(trim, seam);
+      if (id === 9 || vest) {
+        shape(
+          0xd9ba92,
+          seam.map(([y, , , , z]) => [y, 0.65, 0.7, 0, z + 1]),
+        );
+        oval(0xc79e6d, 0, 132, 29, 1.6, 4, 1.5);
+      }
+    }
+    if ((id === 24 || id === 46) && !fabrics.get(id)) {
+      shape(trim, [
+        [210, 47, 37],
+        [225, 51, 39],
+      ]);
+      if (id === 24) {
+        oval(trim, 8, 217, 39, 9, 7, 6);
+        for (const side of [-1, 1])
+          shape(trim, [
+            [218, 5, 3, 8, 41],
+            [281 + side * 9, 6, 3, 10 + side * 11, 46],
+          ]);
+      }
+    }
+  }
+
   function draw() {
     pending = false;
     fitCamera();
@@ -1149,7 +1315,7 @@
         foot = side * 31;
       if (skirt || shorts)
         shape(skin, [
-          [242, 19, 20, x],
+          [skirt ? 284 : 242, 17, 18, x],
           [294, 22, 21, x],
           [393, 13, 13, x],
           [438, 15, 16, x + side * 3, -3],
@@ -1200,14 +1366,21 @@
       if (!hatZoom) footwear(foot, side, skin, selection.shoes);
       const arm = side * 54,
         wrist = side * 71;
-      shape(skin, [
-        [127, 3, 5, side * 25],
-        [135, 13, 14, side * 43],
-        [142, 14, 15, side * 51],
-        [153, 14, 14, arm],
-        [218, 10, 11, side * 65],
-        [288, 7, 8, wrist],
-      ]);
+      // The poncho covers the upper arm. Only draw the exposed forearm.
+      if (layer === 1)
+        shape(skin, [
+          [213, 10, 11, side * 64],
+          [288, 7, 8, wrist],
+        ]);
+      else
+        shape(skin, [
+          [127, 3, 5, side * 25],
+          [135, 13, 14, side * 43],
+          [142, 14, 15, side * 51],
+          [153, 14, 14, arm],
+          [218, 10, 11, side * 65],
+          [288, 7, 8, wrist],
+        ]);
       oval(skin, wrist, 298, 1, 8, 18, 9);
       oval(skin, wrist - side * 6, 295, 7, 4, 9, 5);
       shape(gold, [
@@ -1237,6 +1410,12 @@
             [175, puff ? 20 : 17, 19, side * 58],
             [181, puff ? 13 : 17, 16, side * 58],
           );
+        if (layer === 1) {
+          if (!long) continue;
+          sleeve.splice(0, 4);
+          sleeve[0] = [218, 14, 14, side * 65];
+          sleeve[1] = [268, 15, 15, side * 70];
+        }
         shape(fabric, sleeve, 0, 0, true);
       }
     }
@@ -1269,161 +1448,101 @@
       [236, 38, 28],
     ]);
     oval(gold, 0, 233, 28, 2.4, 2.4, 2);
-    // Tops and their identifying details.
-    const body = [
-      [122, 16, 16],
-      [132, sleeveless ? 34 : 49, 23],
-      [149, sleeveless ? 38 : 48, 28],
-      [166, 44, 31],
-      [190, 37, 27],
-      [218, 33, 24],
-      [229, 36, 26],
-    ];
-    if (hoodie || [41, 42, 15, 16].includes(top))
-      body.splice(4, 3, [204, 44, 32], [232, 46, 34], [241, 40, 31]);
-    if (sleeveless) {
-      shape(skin, body.slice(0, 4));
-      for (const side of [-1, 1])
-        shape(shirt, [
-          [127, 2, 12, side * 26, 11],
-          [148, 2, 16, side * 25, 12],
-          [160, 3, 15, side * 25, 13],
-        ]);
-      body.splice(0, 3, [149, 39, 29]);
-    }
-    shape(shirt, body);
-    if (hoodie) {
-      oval(shirt, 0, 139, -24, 40, 37, 24);
-      if (!layer)
+    if (layer) {
+      outerwear(layer, coat, shirt);
+    } else {
+      // Tops and their identifying details.
+      const body = [
+        [122, 16, 16],
+        [132, sleeveless ? 34 : 49, 23],
+        [149, sleeveless ? 38 : 48, 28],
+        [166, 44, 31],
+        [190, 37, 27],
+        [218, 33, 24],
+        [229, 36, 26],
+      ];
+      if (hoodie || [41, 42, 15, 16].includes(top))
+        body.splice(4, 3, [204, 44, 32], [232, 46, 34], [241, 40, 31]);
+      if (sleeveless) {
+        shape(skin, body.slice(0, 4));
         for (const side of [-1, 1])
           shape(shirt, [
-            [122, 8, 14, side * 17, 6],
-            [133, 13, 13, side * 16, 17],
-            [146, 5, 7, side * 6, 25],
+            [127, 2, 12, side * 26, 11],
+            [148, 2, 16, side * 25, 12],
+            [160, 3, 15, side * 25, 13],
           ]);
-    }
-    if ([25, 26, 27, 14, 47].includes(top)) {
-      for (const side of [-1, 1])
-        shape(shirt, [
-          [120, 5, 6, side * 14, 10],
-          [131, 12, 9, side * 15, 18],
-          [150, 0, 0, side * 14, 31],
-        ]);
-      for (let y = 151; y < 225; y += 17)
-        oval(shoe, 0, y, y < 185 ? 30 : 26, 2, 2, 2);
-    }
-    if (top === 17 && !fabrics.get(top))
-      for (let i = 1; i < body.length - 1; i++) {
-        const [y, r, d] = body[i];
-        shape(shoe, [
-          [y, r + 1, d + 1],
-          [y + 6, r + 1, d + 1],
-        ]);
+        body.splice(0, 3, [149, 39, 29]);
       }
-    if (top === 2 && !fabrics.get(top)) {
-      shape(
-        shirt,
-        [
-          [122, 16, 16],
-          [133, 36, 25],
-          [140, 38, 26],
-        ],
-        0,
-        1,
-      );
-    }
-    if (top === 26 && !fabrics.get(top)) {
-      for (let stripe = -3; stripe <= 3; stripe++) {
-        shape(
-          0xffd7de,
-          body
-            .slice(1)
-            .map(([y, r, d]) => [
-              y,
-              0.8,
-              1,
-              stripe * r * 0.22,
-              d * Math.sqrt(1 - (stripe * 0.22) ** 2),
-            ]),
-        );
+      shape(shirt, body);
+      if (hoodie) {
+        oval(shirt, 0, 139, -24, 40, 37, 24);
+        if (!layer)
+          for (const side of [-1, 1])
+            shape(shirt, [
+              [122, 8, 14, side * 17, 6],
+              [133, 13, 13, side * 16, 17],
+              [146, 5, 7, side * 6, 25],
+            ]);
       }
-    }
-    if (top === 4 && !fabrics.get(top)) oval(0xe8dbc7, 0, 166, 31, 15, 15, 2);
-    if (top === 13 && !fabrics.get(top)) {
-      for (let i = 0; i < 6; i++)
-        oval(
-          0xeb779f,
-          10 * sin((i * PI) / 3),
-          165 + 10 * cos((i * PI) / 3),
-          31,
-          6,
-          6,
-          2,
-        );
-      oval(gold, 0, 165, 33, 5, 5, 3);
-    }
-    // Open fronts leave the selected top visible.
-    if (layer === 1)
-      shape(
-        coat,
-        [
-          [119, 17, 17],
-          [141, 58, 34],
-          [207, 89, 43],
-          [250, 92, 45],
-        ],
-        0,
-        1.2,
-      );
-    else if (layer) {
-      const trench = [24, 46].includes(layer),
-        blazer = [23, 45].includes(layer);
-      const end = trench
-        ? 442
-        : blazer
-          ? 290
-          : layer === 12
-            ? 222
-            : layer === 10
-              ? 233
-              : 253;
-      const rows = [
-        [121, 20, 20],
-        [133, 52, 29],
-        [158, 55, 37],
-        [208, 51, 38],
-        [end, 53, 39],
-      ];
-      if (trench) rows.splice(4, 1, [251, 55, 40], [end, 78, 52]);
-      shape(coat, rows, 0.48);
-      for (const side of [-1, 1]) {
-        if (layer === 10 && !fabrics.get(layer)) {
-          shape(0x7796b9, [
-            [175, 12, 3, side * 35, 28],
-            [180, 12, 4, side * 35, 28],
-            [196, 10, 4, side * 35, 28],
-            [201, 1, 1, side * 35, 28],
+      if ([25, 26, 27, 14, 47].includes(top)) {
+        for (const side of [-1, 1])
+          shape(shirt, [
+            [120, 5, 6, side * 14, 10],
+            [131, 12, 9, side * 15, 18],
+            [150, 0, 0, side * 14, 31],
           ]);
-          oval(gold, side * 35, 182, 32, 2, 2, 2);
+        for (let y = 151; y < 225; y += 17)
+          oval(shoe, 0, y, y < 185 ? 30 : 26, 2, 2, 2);
+      }
+      if (top === 17 && !fabrics.get(top))
+        for (let i = 1; i < body.length - 1; i++) {
+          const [y, r, d] = body[i];
+          shape(shoe, [
+            [y, r + 1, d + 1],
+            [y + 6, r + 1, d + 1],
+          ]);
         }
-        if (blazer || trench || [10, 12].includes(layer))
-          shape(coat, [
-            [125, 6, 6, side * 19, 20],
-            [149, 13, 8, side * 28, 29],
-            [158, 8, 7, side * 28, 32],
-            [195, 1, 1, side * 23, 34],
-          ]);
-        if (vest && side === 1)
-          for (let y = 170; y < 245; y += 22)
-            shape(
-              coat,
-              [
-                [y, 52, 38],
-                [y + 10, 55, 41],
-                [y + 20, 52, 38],
-              ],
-              0.48,
-            );
+      if (top === 2 && !fabrics.get(top)) {
+        shape(
+          shirt,
+          [
+            [122, 16, 16],
+            [133, 36, 25],
+            [140, 38, 26],
+          ],
+          0,
+          1,
+        );
+      }
+      if (top === 26 && !fabrics.get(top)) {
+        for (let stripe = -3; stripe <= 3; stripe++) {
+          shape(
+            0xffd7de,
+            body
+              .slice(1)
+              .map(([y, r, d]) => [
+                y,
+                0.8,
+                1,
+                stripe * r * 0.22,
+                d * Math.sqrt(1 - (stripe * 0.22) ** 2),
+              ]),
+          );
+        }
+      }
+      if (top === 4 && !fabrics.get(top)) oval(0xe8dbc7, 0, 166, 31, 15, 15, 2);
+      if (top === 13 && !fabrics.get(top)) {
+        for (let i = 0; i < 6; i++)
+          oval(
+            0xeb779f,
+            10 * sin((i * PI) / 3),
+            165 + 10 * cos((i * PI) / 3),
+            31,
+            6,
+            6,
+            2,
+          );
+        oval(gold, 0, 165, 33, 5, 5, 3);
       }
     }
     ctx.putImageData(frame, 0, 0);
